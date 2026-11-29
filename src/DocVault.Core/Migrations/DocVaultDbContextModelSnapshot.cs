@@ -54,7 +54,8 @@ namespace DocVault.Core.Migrations
                         .HasColumnType("character varying(20)");
 
                     b.Property<string>("Summary")
-                        .HasColumnType("text");
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("Title")
                         .IsRequired()

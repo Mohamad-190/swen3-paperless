@@ -19,6 +19,7 @@ public sealed class OcrMessageHandler : IOcrMessageHandler
     private readonly IDocumentStorage _storage;
     private readonly IOcrEngine _ocrEngine;
     private readonly ISearchIndexer _searchIndexer;
+    private readonly IGenAiQueuePublisher _genAiQueuePublisher;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<OcrMessageHandler> _logger;
 
@@ -26,12 +27,14 @@ public sealed class OcrMessageHandler : IOcrMessageHandler
         IDocumentStorage storage,
         IOcrEngine ocrEngine,
         ISearchIndexer searchIndexer,
+        IGenAiQueuePublisher genAiQueuePublisher,
         IServiceScopeFactory scopeFactory,
         ILogger<OcrMessageHandler> logger)
     {
         _storage = storage;
         _ocrEngine = ocrEngine;
         _searchIndexer = searchIndexer;
+        _genAiQueuePublisher = genAiQueuePublisher;
         _scopeFactory = scopeFactory;
         _logger = logger;
     }
@@ -83,6 +86,19 @@ public sealed class OcrMessageHandler : IOcrMessageHandler
             document.Status = DocumentStatus.Completed;
             document.UpdatedAt = DateTime.UtcNow;
             await repository.UpdateAsync(document, ct);
+
+            // Zusammenfassung ist ein eigener, nachgelagerter Schritt (separater Worker/Queue):
+            // schlaegt nur das Anstossen fehl, soll die eigentliche OCR-Verarbeitung trotzdem
+            // als erfolgreich gelten (Nachricht wird bestaetigt, kein Neuversuch der OCR).
+            try
+            {
+                await _genAiQueuePublisher.PublishSummaryRequestedAsync(
+                    new GenAiSummaryRequestedMessage(message.DocumentId), ct);
+            }
+            catch (MessagingException ex)
+            {
+                _logger.LogError(ex, "Failed to queue document {DocumentId} for GenAI summary", message.DocumentId);
+            }
 
             return true;
         }
