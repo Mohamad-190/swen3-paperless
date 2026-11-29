@@ -13,6 +13,11 @@ var builder = Host.CreateApplicationBuilder(args);
 // Gleiche RabbitMQ-Konfiguration wie in der WebApi (Abschnitt "RabbitMQ" / RabbitMQ__* Env-Variablen)
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection(RabbitMqOptions.SectionName));
 
+// Zweite Queue (genai-queue): nach erfolgreichem OCR wird hier eine Nachricht fuer den
+// GenAiWorker angestossen, der daraus die Zusammenfassung erzeugt.
+builder.Services.Configure<GenAiQueueOptions>(builder.Configuration.GetSection(GenAiQueueOptions.SectionName));
+builder.Services.AddSingleton<IGenAiQueuePublisher, RabbitMqGenAiPublisher>();
+
 // Gleiche DB wie die WebApi, damit der Worker den Status/Fortschritt eines Dokuments
 // (Processing/Completed/Failed) selbst aktualisieren kann.
 builder.Services.AddDbContext<DocVaultDbContext>(options =>

@@ -17,6 +17,7 @@ public class OcrMessageHandlerTests
     private readonly IDocumentStorage _storage = Substitute.For<IDocumentStorage>();
     private readonly IOcrEngine _ocrEngine = Substitute.For<IOcrEngine>();
     private readonly ISearchIndexer _searchIndexer = Substitute.For<ISearchIndexer>();
+    private readonly IGenAiQueuePublisher _genAiQueuePublisher = Substitute.For<IGenAiQueuePublisher>();
     private readonly IDocumentRepository _repository = Substitute.For<IDocumentRepository>();
     private readonly ListLogger<OcrMessageHandler> _logger = new();
     private readonly OcrMessageHandler _handler;
@@ -33,7 +34,7 @@ public class OcrMessageHandlerTests
         var provider = services.BuildServiceProvider();
         var scopeFactory = provider.GetRequiredService<IServiceScopeFactory>();
 
-        _handler = new OcrMessageHandler(_storage, _ocrEngine, _searchIndexer, scopeFactory, _logger);
+        _handler = new OcrMessageHandler(_storage, _ocrEngine, _searchIndexer, _genAiQueuePublisher, scopeFactory, _logger);
 
         _document = new DocumentEntity
         {
@@ -70,6 +71,31 @@ public class OcrMessageHandlerTests
                 e.FileName == "HelloWorld.pdf" &&
                 e.Content == "Hello World"),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task HandleAsync_ValidMessage_QueuesGenAiSummaryRequest()
+    {
+        var processed = await _handler.HandleAsync(ValidMessage());
+
+        Assert.True(processed);
+        await _genAiQueuePublisher.Received(1).PublishSummaryRequestedAsync(
+            Arg.Is<GenAiSummaryRequestedMessage>(m => m.DocumentId == _documentId),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task HandleAsync_GenAiQueueFails_StillReturnsTrue()
+    {
+        _genAiQueuePublisher.PublishSummaryRequestedAsync(Arg.Any<GenAiSummaryRequestedMessage>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new MessagingException("broker down", new IOException()));
+
+        var processed = await _handler.HandleAsync(ValidMessage());
+
+        // OCR selbst war erfolgreich - dass die Zusammenfassung nicht angestossen werden
+        // konnte, darf das nicht rueckgaengig machen (kein erneutes OCR bei Redelivery).
+        Assert.True(processed);
+        Assert.Equal(DocumentStatus.Completed, _document.Status);
     }
 
     [Fact]

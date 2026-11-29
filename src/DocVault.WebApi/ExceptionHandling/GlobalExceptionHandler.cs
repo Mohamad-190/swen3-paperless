@@ -50,6 +50,8 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             "The object storage is not reachable. Please try again later."),
         SearchException => (StatusCodes.Status503ServiceUnavailable, "Service unavailable",
             "The search index is not reachable. Please try again later."),
+        GenAiException => (StatusCodes.Status503ServiceUnavailable, "Service unavailable",
+            "The GenAI service is not reachable. Please try again later."),
         DataAccessException => (StatusCodes.Status500InternalServerError, "Database error",
             "A database error occurred. Please try again later."),
         _ => (StatusCodes.Status500InternalServerError, "Unexpected error", "An unexpected error occurred.")

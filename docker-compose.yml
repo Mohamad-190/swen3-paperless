@@ -131,6 +131,7 @@ services:
       S3Storage__BucketName: documents
       Elasticsearch__Url: http://elasticsearch:9200
       Elasticsearch__IndexName: documents
+      GenAiQueue__QueueName: genai-queue
     depends_on:
       db:
         condition: service_healthy
@@ -138,6 +139,28 @@ services:
         condition: service_healthy
       rustfs-init:
         condition: service_completed_successfully
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped
+
+  genai-worker:
+    build:
+      context: .
+      dockerfile: src/DocVault.GenAiWorker/Dockerfile
+    environment:
+      ConnectionStrings__DocVaultDb: "Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__UserName: ${RABBITMQ_USER}
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD}
+      GenAiQueue__QueueName: genai-queue
+      Elasticsearch__Url: http://elasticsearch:9200
+      Elasticsearch__IndexName: documents
+      GenAi__ApiKey: ${GEMINI_API_KEY}
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
       elasticsearch:
         condition: service_healthy
     restart: unless-stopped
