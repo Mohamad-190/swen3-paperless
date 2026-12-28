@@ -10,11 +10,13 @@ namespace DocVault.Tests.Integration;
 // Dieser Test ist bewusst KEIN Unit-Test: er spricht die echte, laufende
 // Infrastruktur an (Postgres, RabbitMQ, Elasticsearch, OCR-Worker,
 // GenAI-Worker) über den normalen HTTP-Weg an, genau wie ein echter Client
-// es tun würde. Voraussetzung: "docker compose up" läuft bereits
+// es tun würde. Voraussetzung: der Stack läuft bereits mit
+// docker-compose.test.yml (Fake statt Gemini), siehe HOWTO im README
 // (Basis-URL per DOCVAULT_API_BASE_URL überschreibbar, Default http://localhost:8081).
 //
-// Da OCR + Gemini-Aufruf ein paar Sekunden dauern, wird gepollt statt sofort
+// Da OCR + Zusammenfassung ein paar Sekunden dauern, wird gepollt statt sofort
 // zu prüfen.
+[Trait("Category", "Integration")]
 public class DocumentLifecycleIntegrationTests
 {
     private static readonly string BaseUrl =
