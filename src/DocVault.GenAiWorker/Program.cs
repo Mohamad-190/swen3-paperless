@@ -29,7 +29,7 @@ builder.Services.AddSingleton<ISearchIndexer, ElasticsearchIndexer>();
 // zu googleapis.com kaputt, worauf HttpClient minutenlang haengt statt sofort auf IPv4
 // auszuweichen (curl macht das automatisch, .NET standardmaessig nicht zuverlaessig).
 builder.Services.Configure<GenAiOptions>(builder.Configuration.GetSection(GenAiOptions.SectionName));
-builder.Services.AddHttpClient<IGenAiSummarizer, GeminiSummarizer>()
+var gemini = builder.Services.AddHttpClient<IGenAiSummarizer, GeminiSummarizer>()
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
     {
         ConnectTimeout = TimeSpan.FromSeconds(10),
@@ -49,6 +49,18 @@ builder.Services.AddHttpClient<IGenAiSummarizer, GeminiSummarizer>()
             }
         }
     });
+
+// Timeout, Retry mit exponentiellem Backoff (429/5xx) und Circuit Breaker fuer den Gemini-Aufruf.
+gemini.AddStandardResilienceHandler(options =>
+{
+    options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(25);
+    options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
+    // Nach 5 Aufrufen mit mindestens 50 % Fehlern pausiert der Breaker neue Aufrufe fuer 30 s.
+    options.CircuitBreaker.MinimumThroughput = 5;
+    options.CircuitBreaker.FailureRatio = 0.5;
+    options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(60);
+    options.CircuitBreaker.BreakDuration = TimeSpan.FromSeconds(30);
+});
 
 if (builder.Configuration.GetValue<bool>($"{GenAiOptions.SectionName}:{nameof(GenAiOptions.UseFake)}"))
     builder.Services.AddSingleton<IGenAiSummarizer, FakeSummarizer>();

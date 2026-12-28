@@ -110,7 +110,10 @@ public sealed class OcrMessageHandler : IOcrMessageHandler
             document.UpdatedAt = DateTime.UtcNow;
             await repository.UpdateAsync(document, ct);
 
-            return false;
+            // Unlesbare Datei: ein Retry hilft nicht. Storage/Suche nicht erreichbar: Retry im QueueWorker.
+            if (ex is OcrException)
+                return false;
+            throw;
         }
     }
 

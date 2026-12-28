@@ -95,14 +95,12 @@ public class GenAiMessageHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_SearchIndexerFails_ReturnsFalse()
+    public async Task HandleAsync_SearchIndexerFails_ThrowsForRetry()
     {
         _searchIndexer.GetContentAsync(_documentId, Arg.Any<CancellationToken>())
             .ThrowsAsync(new SearchException("es down"));
 
-        var processed = await _handler.HandleAsync(ValidMessage());
-
-        Assert.False(processed);
+        await Assert.ThrowsAsync<SearchException>(() => _handler.HandleAsync(ValidMessage()));
     }
 
     [Fact]
