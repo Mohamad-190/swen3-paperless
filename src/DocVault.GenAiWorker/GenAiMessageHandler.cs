@@ -77,7 +77,7 @@ public sealed class GenAiMessageHandler : IGenAiMessageHandler
 
             return true;
         }
-        catch (Exception ex) when (ex is SearchException or GenAiException)
+        catch (GenAiException ex)
         {
             _logger.LogError(ex, "Generating summary for document {DocumentId} failed", message.DocumentId);
             return false;

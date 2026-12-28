@@ -48,12 +48,7 @@ public sealed class RabbitMqGenAiPublisher : IGenAiQueuePublisher, IAsyncDisposa
         var connection = await GetConnectionAsync(ct);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
 
-        await channel.QueueDeclareAsync(
-            queue: _queueOptions.QueueName,
-            durable: true,
-            exclusive: false,
-            autoDelete: false,
-            cancellationToken: ct);
+        await QueueTopology.DeclareAsync(channel, _queueOptions.QueueName, ct);
 
         var body = JsonSerializer.SerializeToUtf8Bytes(message, JsonOptions);
         var properties = new BasicProperties

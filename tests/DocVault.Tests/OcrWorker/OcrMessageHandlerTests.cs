@@ -167,14 +167,13 @@ public class OcrMessageHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_StorageFails_ReturnsFalseAndMarksFailed()
+    public async Task HandleAsync_StorageFails_ThrowsForRetryAndMarksFailed()
     {
         _storage.DownloadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new StorageException("down", new Exception()));
 
-        var processed = await _handler.HandleAsync(ValidMessage());
+        await Assert.ThrowsAsync<StorageException>(() => _handler.HandleAsync(ValidMessage()));
 
-        Assert.False(processed);
         Assert.Equal(DocumentStatus.Failed, _document.Status);
         await _searchIndexer.DidNotReceiveWithAnyArgs().IndexAsync(default!, default);
         Assert.Contains(_logger.Entries, e => e.Level == LogLevel.Error);
@@ -194,14 +193,13 @@ public class OcrMessageHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_IndexingFails_ReturnsFalseAndMarksFailed()
+    public async Task HandleAsync_IndexingFails_ThrowsForRetryAndMarksFailed()
     {
         _searchIndexer.IndexAsync(Arg.Any<DocumentSearchEntry>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new SearchException("es down"));
 
-        var processed = await _handler.HandleAsync(ValidMessage());
+        await Assert.ThrowsAsync<SearchException>(() => _handler.HandleAsync(ValidMessage()));
 
-        Assert.False(processed);
         Assert.Equal(DocumentStatus.Failed, _document.Status);
     }
 

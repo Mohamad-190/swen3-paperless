@@ -11,4 +11,5 @@ RUN dotnet publish src/DocVault.BatchService/DocVault.BatchService.csproj -c Rel
 FROM mcr.microsoft.com/dotnet/runtime:10.0
 WORKDIR /app
 COPY --from=build /app/publish .
+# Kein USER: der Container muss in die eingebundenen Host-Ordner batch/ schreiben koennen.
 ENTRYPOINT ["dotnet", "DocVault.BatchService.dll"]

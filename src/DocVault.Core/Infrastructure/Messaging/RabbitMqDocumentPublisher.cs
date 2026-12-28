@@ -43,12 +43,7 @@ public sealed class RabbitMqDocumentPublisher : IDocumentQueuePublisher, IAsyncD
         var connection = await GetConnectionAsync(ct);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
 
-        await channel.QueueDeclareAsync(
-            queue: _options.QueueName,
-            durable: true,
-            exclusive: false,
-            autoDelete: false,
-            cancellationToken: ct);
+        await QueueTopology.DeclareAsync(channel, _options.QueueName, ct);
 
         var body = JsonSerializer.SerializeToUtf8Bytes(message, JsonOptions);
         var properties = new BasicProperties
