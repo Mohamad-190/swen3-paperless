@@ -66,4 +66,18 @@ public sealed class S3DocumentStorage : IDocumentStorage
             throw new StorageException("The object storage is not reachable.", ex);
         }
     }
+
+    public async Task DeleteAsync(string objectKey, CancellationToken ct = default)
+    {
+        try
+        {
+            await _client.DeleteObjectAsync(_options.BucketName, objectKey, ct);
+            _logger.LogInformation("Deleted object {ObjectKey} from bucket {Bucket}", objectKey, _options.BucketName);
+        }
+        catch (Exception ex) when (ex is AmazonS3Exception or HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogError(ex, "Failed to delete object {ObjectKey} from bucket {Bucket}", objectKey, _options.BucketName);
+            throw new StorageException("The object storage is not reachable.", ex);
+        }
+    }
 }

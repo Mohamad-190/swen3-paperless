@@ -2,6 +2,7 @@ using DocVault.Core.Exceptions;
 using DocVault.Core.ServiceAgents;
 using Elastic.Clients.Elasticsearch;
 using Elastic.Transport;
+using Elastic.Transport.Products.Elasticsearch;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -62,6 +63,8 @@ public sealed class ElasticsearchIndexer : ISearchIndexer
         {
             response = await _client.SearchAsync<DocumentSearchEntry>(s => s
                 .Indices(_options.IndexName)
+                // Vor dem ersten Dokument gibt es den Index noch nicht -> leeres Ergebnis statt Fehler.
+                .IgnoreUnavailable()
                 .Query(q => q
                     .MultiMatch(mm => mm
                         .Query(query)
@@ -114,5 +117,34 @@ public sealed class ElasticsearchIndexer : ISearchIndexer
         }
 
         return response.Source?.Content;
+    }
+
+    public Task UpdateTitleAsync(Guid documentId, string title, CancellationToken ct = default) =>
+        ChangeEntryAsync(documentId, async () => await _client.UpdateAsync<DocumentSearchEntry, object>(
+            _options.IndexName, documentId.ToString(), u => u.Doc(new { title }), ct));
+
+    public Task DeleteAsync(Guid documentId, CancellationToken ct = default) =>
+        ChangeEntryAsync(documentId, async () => await _client.DeleteAsync(_options.IndexName, documentId.ToString(), ct));
+
+    private async Task ChangeEntryAsync(Guid documentId, Func<Task<ElasticsearchResponse>> change)
+    {
+        ElasticsearchResponse response;
+        try
+        {
+            response = await change();
+        }
+        catch (Exception ex) when (ex is TransportException or HttpRequestException)
+        {
+            _logger.LogError(ex, "Elasticsearch at {Url} is not reachable", _options.Url);
+            throw new SearchException("The search index is not reachable.", ex);
+        }
+
+        // 404 = Dokument ist nicht im Index, dann gibt es nichts zu aendern.
+        if (!response.IsValidResponse && response.ApiCallDetails.HttpStatusCode != 404)
+        {
+            _logger.LogError("Changing document {DocumentId} in {Index} failed: {DebugInfo}",
+                documentId, _options.IndexName, response.DebugInformation);
+            throw new SearchException("Changing the search index failed.");
+        }
     }
 }

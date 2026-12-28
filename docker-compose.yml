@@ -2,15 +2,15 @@ services:
   db:
     image: postgres:17
     environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-docvault}
+      POSTGRES_USER: ${POSTGRES_USER:-docvault}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-docvault}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-docvault} -d ${POSTGRES_DB:-docvault}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -18,8 +18,8 @@ services:
   rabbitmq:
     image: rabbitmq:3-management
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-docvault}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-docvault}
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -32,8 +32,8 @@ services:
   rustfs:
     image: rustfs/rustfs:1.0.5
     environment:
-      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
-      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-rustfsadmin}
       RUSTFS_VOLUMES: /data
       RUSTFS_ADDRESS: 0.0.0.0:9000
       RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
@@ -62,8 +62,8 @@ services:
     command:
       - "aws --endpoint-url http://rustfs:9000 s3api create-bucket --bucket documents || true"
     environment:
-      AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY}
-      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY}
+      AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY:-rustfsadmin}
       AWS_DEFAULT_REGION: us-east-1
     depends_on:
       rustfs:
@@ -94,17 +94,18 @@ services:
       dockerfile: src/DocVault.WebApi/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__DocVaultDb: "Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      ConnectionStrings__DocVaultDb: "Host=db;Port=5432;Database=${POSTGRES_DB:-docvault};Username=${POSTGRES_USER:-docvault};Password=${POSTGRES_PASSWORD:-docvault}"
       RabbitMQ__Host: rabbitmq
-      RabbitMQ__UserName: ${RABBITMQ_USER}
-      RabbitMQ__Password: ${RABBITMQ_PASSWORD}
+      RabbitMQ__UserName: ${RABBITMQ_USER:-docvault}
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD:-docvault}
       S3Storage__ServiceUrl: http://rustfs:9000
-      S3Storage__AccessKey: ${RUSTFS_ACCESS_KEY}
-      S3Storage__SecretKey: ${RUSTFS_SECRET_KEY}
+      S3Storage__AccessKey: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      S3Storage__SecretKey: ${RUSTFS_SECRET_KEY:-rustfsadmin}
       S3Storage__BucketName: documents
       Elasticsearch__Url: http://elasticsearch:9200
       Elasticsearch__IndexName: documents
     ports:
+      - "8080:8080"
       - "8081:8080"
     depends_on:
       db:
@@ -121,13 +122,13 @@ services:
       context: .
       dockerfile: src/DocVault.OcrWorker/Dockerfile
     environment:
-      ConnectionStrings__DocVaultDb: "Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      ConnectionStrings__DocVaultDb: "Host=db;Port=5432;Database=${POSTGRES_DB:-docvault};Username=${POSTGRES_USER:-docvault};Password=${POSTGRES_PASSWORD:-docvault}"
       RabbitMQ__Host: rabbitmq
-      RabbitMQ__UserName: ${RABBITMQ_USER}
-      RabbitMQ__Password: ${RABBITMQ_PASSWORD}
+      RabbitMQ__UserName: ${RABBITMQ_USER:-docvault}
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD:-docvault}
       S3Storage__ServiceUrl: http://rustfs:9000
-      S3Storage__AccessKey: ${RUSTFS_ACCESS_KEY}
-      S3Storage__SecretKey: ${RUSTFS_SECRET_KEY}
+      S3Storage__AccessKey: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      S3Storage__SecretKey: ${RUSTFS_SECRET_KEY:-rustfsadmin}
       S3Storage__BucketName: documents
       Elasticsearch__Url: http://elasticsearch:9200
       Elasticsearch__IndexName: documents
@@ -148,14 +149,14 @@ services:
       context: .
       dockerfile: src/DocVault.GenAiWorker/Dockerfile
     environment:
-      ConnectionStrings__DocVaultDb: "Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      ConnectionStrings__DocVaultDb: "Host=db;Port=5432;Database=${POSTGRES_DB:-docvault};Username=${POSTGRES_USER:-docvault};Password=${POSTGRES_PASSWORD:-docvault}"
       RabbitMQ__Host: rabbitmq
-      RabbitMQ__UserName: ${RABBITMQ_USER}
-      RabbitMQ__Password: ${RABBITMQ_PASSWORD}
+      RabbitMQ__UserName: ${RABBITMQ_USER:-docvault}
+      RabbitMQ__Password: ${RABBITMQ_PASSWORD:-docvault}
       GenAiQueue__QueueName: genai-queue
       Elasticsearch__Url: http://elasticsearch:9200
       Elasticsearch__IndexName: documents
-      GenAi__ApiKey: ${GEMINI_API_KEY}
+      GenAi__ApiKey: ${GEMINI_API_KEY:-}
     depends_on:
       db:
         condition: service_healthy

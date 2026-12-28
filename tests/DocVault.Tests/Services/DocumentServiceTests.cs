@@ -12,6 +12,7 @@ namespace DocVault.Tests.Services;
 public class DocumentServiceTests
 {
     private readonly IDocumentRepository _repository = Substitute.For<IDocumentRepository>();
+    private readonly IFolderRepository _folderRepository = Substitute.For<IFolderRepository>();
     private readonly IDocumentQueuePublisher _queuePublisher = Substitute.For<IDocumentQueuePublisher>();
     private readonly IDocumentStorage _storage = Substitute.For<IDocumentStorage>();
     private readonly ISearchIndexer _searchIndexer = Substitute.For<ISearchIndexer>();
@@ -19,15 +20,15 @@ public class DocumentServiceTests
 
     public DocumentServiceTests()
     {
-        _service = new DocumentService(_repository, _queuePublisher, _storage, _searchIndexer, NullLogger<DocumentService>.Instance);
+        _service = new DocumentService(_repository, _folderRepository, _queuePublisher, _storage, _searchIndexer, NullLogger<DocumentService>.Instance);
 
         _repository.AddAsync(Arg.Any<DocumentEntity>(), Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<DocumentEntity>());
     }
 
-    // Helper, damit die Tests nicht ueberall "new MemoryStream()" wiederholen muessen.
+    // Helper mit gueltigem PDF-Inhalt, damit die Tests nicht ueberall einen Stream bauen muessen.
     private static CreateDocumentCommand CreateCommand(string title, string fileName, string contentType, long fileSize, Guid? folderId = null) =>
-        new(title, fileName, contentType, fileSize, folderId, new MemoryStream());
+        new(title, fileName, contentType, fileSize, folderId, new MemoryStream("%PDF-1.4"u8.ToArray()));
 
     private static DocumentEntity CreateEntity(string title = "Invoice") => new()
     {
@@ -154,6 +155,29 @@ public class DocumentServiceTests
     }
 
     [Fact]
+    public async Task CreateAsync_ContentDoesNotMatchType_ThrowsAndDoesNotUpload()
+    {
+        var command = new CreateDocumentCommand("Invoice", "invoice.pdf", "application/pdf", 1024, null,
+            new MemoryStream("just text"u8.ToArray()));
+
+        await Assert.ThrowsAsync<InvalidDocumentException>(() => _service.CreateAsync(command));
+
+        await _storage.DidNotReceiveWithAnyArgs().UploadAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
+    public async Task CreateAsync_UnknownFolder_ThrowsAndDoesNotUpload()
+    {
+        var folderId = Guid.NewGuid();
+        _folderRepository.GetByIdAsync(folderId, Arg.Any<CancellationToken>()).Returns((FolderEntity?)null);
+
+        await Assert.ThrowsAsync<FolderNotFoundException>(
+            () => _service.CreateAsync(CreateCommand("Invoice", "invoice.pdf", "application/pdf", 1024, folderId)));
+
+        await _storage.DidNotReceiveWithAnyArgs().UploadAsync(default!, default!, default!, default);
+    }
+
+    [Fact]
     public async Task SearchAsync_EmptyQuery_Throws()
     {
         await Assert.ThrowsAsync<InvalidDocumentException>(() => _service.SearchAsync("   "));
@@ -214,6 +238,7 @@ public class DocumentServiceTests
         Assert.Equal("New", result.Title);
         Assert.NotNull(result.UpdatedAt);
         await _repository.Received(1).UpdateAsync(entity, Arg.Any<CancellationToken>());
+        await _searchIndexer.Received(1).UpdateTitleAsync(entity.Id, "New", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -229,14 +254,17 @@ public class DocumentServiceTests
     }
 
     [Fact]
-    public async Task DeleteAsync_ExistingDocument_DeletesIt()
+    public async Task DeleteAsync_ExistingDocument_DeletesItEverywhere()
     {
         var entity = CreateEntity();
+        entity.ObjectKey = "object-key-1";
         _repository.GetByIdAsync(entity.Id, Arg.Any<CancellationToken>()).Returns(entity);
 
         await _service.DeleteAsync(entity.Id);
 
         await _repository.Received(1).DeleteAsync(entity, Arg.Any<CancellationToken>());
+        await _storage.Received(1).DeleteAsync("object-key-1", Arg.Any<CancellationToken>());
+        await _searchIndexer.Received(1).DeleteAsync(entity.Id, Arg.Any<CancellationToken>());
     }
 
     [Fact]

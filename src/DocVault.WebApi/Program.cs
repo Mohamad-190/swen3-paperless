@@ -49,12 +49,6 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<DocVaultDbContext>();
 
-    // Nur in Development: DB bei jedem Start komplett leeren, damit man mit sauberen
-    // Testdaten startet. In Production (oder wenn ASPNETCORE_ENVIRONMENT fehlt) NIE
-    // ausfuehren, sonst gehen bei jedem Neustart alle Daten verloren.
-    if (app.Environment.IsDevelopment())
-        db.Database.EnsureDeleted();
-
     db.Database.Migrate();
 }
 

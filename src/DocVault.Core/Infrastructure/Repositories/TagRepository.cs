@@ -28,6 +28,11 @@ public class TagRepository : ITagRepository
             .FirstOrDefaultAsync(t => t.Id == id, ct);
     }
 
+    public async Task<bool> ExistsAsync(string name, CancellationToken ct = default)
+    {
+        return await _context.Tags.AnyAsync(t => t.Name == name, ct);
+    }
+
     public async Task<TagEntity> AddAsync(TagEntity tag, CancellationToken ct = default)
     {
         _context.Tags.Add(tag);
