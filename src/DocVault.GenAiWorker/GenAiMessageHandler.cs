@@ -41,7 +41,7 @@ public sealed class GenAiMessageHandler : IGenAiMessageHandler
         using var scope = _scopeFactory.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IDocumentRepository>();
 
-//Dokument in Postgres nachschauen
+        //Dokument in Postgres nachschauen
         var document = await repository.GetByIdAsync(message.DocumentId, ct);
         if (document is null)
         {
@@ -56,7 +56,7 @@ public sealed class GenAiMessageHandler : IGenAiMessageHandler
         }
 
 
-//Den OCR-Text aus Elasticsearch holen.
+        //Den OCR-Text aus Elasticsearch holen.
         try
         {
             var content = await _searchIndexer.GetContentAsync(message.DocumentId, ct);
@@ -84,7 +84,7 @@ public sealed class GenAiMessageHandler : IGenAiMessageHandler
         }
     }
 
-//macht aus Bytes ein Objekt
+    //macht aus Bytes ein Objekt
     private GenAiSummaryRequestedMessage? Parse(ReadOnlyMemory<byte> body)
     {
         GenAiSummaryRequestedMessage? message;

@@ -32,7 +32,7 @@ public sealed class GenAiQueueWorker : BackgroundService
     }
 
 
-//Das ist die Stelle, wo sich der GenAI-Worker bei RabbitMQ anmeldet für die Queue genai-queue
+    //Das ist die Stelle, wo sich der GenAI-Worker bei RabbitMQ anmeldet für die Queue genai-queue
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _connection = await ConnectAsync(stoppingToken);
@@ -63,7 +63,7 @@ public sealed class GenAiQueueWorker : BackgroundService
         }
     }
 
-// Nimmt eine Nachricht entgegen, verarbeitet sie, meldet RabbitMQ das Ergebnis zurück
+    // Nimmt eine Nachricht entgegen, verarbeitet sie, meldet RabbitMQ das Ergebnis zurück
     private async Task OnMessageReceivedAsync(object sender, BasicDeliverEventArgs args)
     {
         bool processed;
@@ -84,7 +84,7 @@ public sealed class GenAiQueueWorker : BackgroundService
     }
 
 
-//Falls RabbitMQ beim Start noch nicht bereit ist: 5 Sekunden warten, nochmal probieren, wiederholen bis es klappt.
+    //Falls RabbitMQ beim Start noch nicht bereit ist: 5 Sekunden warten, nochmal probieren, wiederholen bis es klappt.
     private async Task<IConnection> ConnectAsync(CancellationToken ct)
     {
         var factory = new ConnectionFactory

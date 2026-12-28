@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore
+      - run: dotnet build --no-restore
+      - name: Format-Pruefung
+        run: dotnet format --no-restore --verify-no-changes --exclude src/DocVault.Core/Migrations
+      - name: Unit-Tests mit Coverage
+        run: dotnet test --no-build --filter "Category!=Integration" --collect "XPlat code coverage"
+
+  integration-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Stack bauen und starten
+        run: docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
+      - name: Auf die WebApi warten
+        run: curl --retry 30 --retry-delay 2 --retry-all-errors -fsS http://localhost:8080/documents
+      - name: Integrationstest
+        run: dotnet test --filter "Category=Integration"
+      - name: Container-Logs bei Fehler
+        if: failure()
+        run: docker compose logs
