@@ -1,5 +1,4 @@
-using System.Text;
-using System.Text.Json;
+using DocVault.Core.BusinessEntities;
 using DocVault.Core.Exceptions;
 using DocVault.Core.Infrastructure.Repositories;
 using DocVault.Core.Model;
@@ -9,6 +8,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using System.Text;
+using System.Text.Json;
 
 namespace DocVault.Tests.GenAiWorker;
 
@@ -20,7 +21,7 @@ public class GenAiMessageHandlerTests
     private readonly GenAiMessageHandler _handler;
 
     private readonly Guid _documentId = Guid.NewGuid();
-    private readonly DocumentEntity _document;
+    private readonly Document _document;
 
     public GenAiMessageHandlerTests()
     {
@@ -31,7 +32,7 @@ public class GenAiMessageHandlerTests
 
         _handler = new GenAiMessageHandler(_searchIndexer, _summarizer, scopeFactory, NullLogger<GenAiMessageHandler>.Instance);
 
-        _document = new DocumentEntity
+        _document = new Document
         {
             Id = _documentId,
             Title = "Hello",
@@ -75,7 +76,7 @@ public class GenAiMessageHandlerTests
     [Fact]
     public async Task HandleAsync_DocumentNoLongerExists_ReturnsFalse()
     {
-        _repository.GetByIdAsync(_documentId, Arg.Any<CancellationToken>()).Returns((DocumentEntity?)null);
+        _repository.GetByIdAsync(_documentId, Arg.Any<CancellationToken>()).Returns((Document?)null);
 
         var processed = await _handler.HandleAsync(ValidMessage());
 

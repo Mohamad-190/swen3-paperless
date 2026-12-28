@@ -1,8 +1,9 @@
+using DocVault.Core.BusinessEntities;
 using DocVault.Core.Dtos;
 using DocVault.Core.Exceptions;
 using DocVault.Core.Infrastructure.Repositories;
-using DocVault.Core.Model;
 using DocVault.Core.Services;
+using DocVault.Core.Validation;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
@@ -16,10 +17,10 @@ public class TagServiceTests
 
     public TagServiceTests()
     {
-        _service = new TagService(_repository, _documentRepository, NullLogger<TagService>.Instance);
+        _service = new TagService(_repository, _documentRepository, new TagValidator(), NullLogger<TagService>.Instance);
 
-        _repository.AddAsync(Arg.Any<TagEntity>(), Arg.Any<CancellationToken>())
-            .Returns(call => call.Arg<TagEntity>());
+        _repository.AddAsync(Arg.Any<Tag>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Tag>());
     }
 
     [Fact]
@@ -31,7 +32,7 @@ public class TagServiceTests
         Assert.Equal("Invoice", result.Name);
         Assert.Equal("#FF0000", result.Color);
         await _repository.Received(1).AddAsync(
-            Arg.Is<TagEntity>(t => t.Name == "Invoice"),
+            Arg.Is<Tag>(t => t.Name == "Invoice"),
             Arg.Any<CancellationToken>());
     }
 
@@ -41,7 +42,7 @@ public class TagServiceTests
         await Assert.ThrowsAsync<InvalidTagException>(
             () => _service.CreateAsync(new CreateTagDto { Name = "   " }));
 
-        await _repository.DidNotReceive().AddAsync(Arg.Any<TagEntity>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Tag>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -52,14 +53,14 @@ public class TagServiceTests
         await Assert.ThrowsAsync<DuplicateTagException>(
             () => _service.CreateAsync(new CreateTagDto { Name = " Invoice " }));
 
-        await _repository.DidNotReceive().AddAsync(Arg.Any<TagEntity>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Tag>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task DeleteAsync_UnknownTag_ThrowsNotFound()
     {
         var tagId = Guid.NewGuid();
-        _repository.GetByIdAsync(tagId, Arg.Any<CancellationToken>()).Returns((TagEntity?)null);
+        _repository.ExistsAsync(tagId, Arg.Any<CancellationToken>()).Returns(false);
 
         var ex = await Assert.ThrowsAsync<TagNotFoundException>(() => _service.DeleteAsync(tagId));
 
@@ -67,17 +68,27 @@ public class TagServiceTests
     }
 
     [Fact]
+    public async Task DeleteAsync_ExistingTag_DeletesIt()
+    {
+        var tagId = Guid.NewGuid();
+        _repository.ExistsAsync(tagId, Arg.Any<CancellationToken>()).Returns(true);
+
+        await _service.DeleteAsync(tagId);
+
+        await _repository.Received(1).DeleteAsync(tagId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task AssignToDocumentAsync_ExistingDocumentAndTag_AddsTag()
     {
-        var document = new DocumentEntity { Id = Guid.NewGuid(), Title = "Invoice" };
-        var tag = new TagEntity { Id = Guid.NewGuid(), Name = "Invoice" };
+        var document = new Document { Id = Guid.NewGuid(), Title = "Invoice" };
+        var tag = new Tag { Id = Guid.NewGuid(), Name = "Invoice" };
         _documentRepository.GetByIdAsync(document.Id, Arg.Any<CancellationToken>()).Returns(document);
-        _repository.GetByIdAsync(tag.Id, Arg.Any<CancellationToken>()).Returns(tag);
+        _repository.ExistsAsync(tag.Id, Arg.Any<CancellationToken>()).Returns(true);
 
         await _service.AssignToDocumentAsync(document.Id, tag.Id);
 
-        Assert.Contains(tag, document.Tags);
-        await _documentRepository.Received(1).UpdateAsync(document, Arg.Any<CancellationToken>());
+        await _documentRepository.Received(1).AddTagAsync(document.Id, tag.Id, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -85,7 +96,7 @@ public class TagServiceTests
     {
         var documentId = Guid.NewGuid();
         _documentRepository.GetByIdAsync(documentId, Arg.Any<CancellationToken>())
-            .Returns((DocumentEntity?)null);
+            .Returns((Document?)null);
 
         await Assert.ThrowsAsync<DocumentNotFoundException>(
             () => _service.AssignToDocumentAsync(documentId, Guid.NewGuid()));
@@ -94,9 +105,9 @@ public class TagServiceTests
     [Fact]
     public async Task AssignToDocumentAsync_UnknownTag_ThrowsNotFound()
     {
-        var document = new DocumentEntity { Id = Guid.NewGuid(), Title = "Invoice" };
+        var document = new Document { Id = Guid.NewGuid(), Title = "Invoice" };
         _documentRepository.GetByIdAsync(document.Id, Arg.Any<CancellationToken>()).Returns(document);
-        _repository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((TagEntity?)null);
+        _repository.ExistsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(false);
 
         await Assert.ThrowsAsync<TagNotFoundException>(
             () => _service.AssignToDocumentAsync(document.Id, Guid.NewGuid()));
@@ -105,14 +116,13 @@ public class TagServiceTests
     [Fact]
     public async Task RemoveFromDocumentAsync_ExistingTag_RemovesTag()
     {
-        var document = new DocumentEntity { Id = Guid.NewGuid(), Title = "Invoice" };
-        var tag = new TagEntity { Id = Guid.NewGuid(), Name = "Invoice" };
+        var document = new Document { Id = Guid.NewGuid(), Title = "Invoice" };
+        var tag = new Tag { Id = Guid.NewGuid(), Name = "Invoice" };
         document.Tags.Add(tag);
         _documentRepository.GetByIdAsync(document.Id, Arg.Any<CancellationToken>()).Returns(document);
 
         await _service.RemoveFromDocumentAsync(document.Id, tag.Id);
 
-        Assert.DoesNotContain(tag, document.Tags);
-        await _documentRepository.Received(1).UpdateAsync(document, Arg.Any<CancellationToken>());
+        await _documentRepository.Received(1).RemoveTagAsync(document.Id, tag.Id, Arg.Any<CancellationToken>());
     }
 }
