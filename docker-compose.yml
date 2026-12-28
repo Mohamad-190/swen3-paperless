@@ -166,6 +166,26 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # Taeglicher Import der Zugriffslogs. Zeitplan (Quartz-Cron), Ordner und Dateinamensmuster sind konfigurierbar.
+  batch:
+    build:
+      context: .
+      dockerfile: src/DocVault.BatchService/Dockerfile
+    environment:
+      ConnectionStrings__DocVaultDb: "Host=db;Port=5432;Database=${POSTGRES_DB:-docvault};Username=${POSTGRES_USER:-docvault};Password=${POSTGRES_PASSWORD:-docvault}"
+      TZ: Europe/Vienna
+      Batch__Cron: ${BATCH_CRON:-0 0 1 * * ?}
+      Batch__InputFolder: /data/input
+      Batch__ArchiveFolder: /data/archive
+      Batch__FilePattern: ${BATCH_FILE_PATTERN:-access-log-*.xml}
+    volumes:
+      - ./batch/input:/data/input
+      - ./batch/archive:/data/archive
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
   ui:
     build:
       context: .

@@ -71,6 +71,7 @@ src/
                          (messaging, storage, search, GenAI) and their options/exceptions
   DocVault.OcrWorker/    Background service: Ghostscript + Tesseract OCR pipeline
   DocVault.GenAiWorker/  Background service: fetches OCR text, calls Gemini, stores summary
+  DocVault.BatchService/ Scheduled import of XML access logs
   DocVault.UI/           Web frontend
 mobile-app/              React Native (Expo) client for the same REST API
 tests/DocVault.Tests/    Unit tests + end-to-end integration tests
@@ -93,6 +94,27 @@ Requirements: Docker Desktop.
    ```
 
 3. Open the web UI at `http://localhost` and the API directly at `http://localhost:8080` or `http://localhost:8081`.
+
+### Batch import of access logs
+
+The `batch` container imports XML access logs of external systems every day at 01:00. Schedule, folder and file name pattern are configured in `docker-compose.yml` (`Batch__*`).
+
+```xml
+<accessLog source="external-portal" date="2026-12-28">
+  <entry documentId="3f2b8c1e-6a0d-4a55-9a53-0c7f1f0f9a11" accessCount="12" />
+</accessLog>
+```
+
+To try it out:
+
+1. Set `BATCH_CRON=0/30 * * * * ?` (every 30 seconds) in `.env` and run `docker compose up -d`.
+2. Copy the files from `batch/samples` to `batch/input`. After the next run they are in `batch/archive`.
+3. Query the result:
+   ```
+   docker compose exec db psql -U docvault -d docvault -c 'SELECT * FROM "AccessStatistics";'
+   ```
+
+Entries for the same document, date and source are updated, so importing a file twice creates no duplicates. Unreadable files stay in `batch/input` and are logged.
 
 ### Running the mobile app
 

@@ -5,3 +5,5 @@
 .vs
 .idea
 .env
+batch/input/*.xml
+batch/archive/*.xml

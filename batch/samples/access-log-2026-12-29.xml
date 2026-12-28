@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<accessLog source="external-portal" date="2026-12-29">
+  <entry documentId="3f2b8c1e-6a0d-4a55-9a53-0c7f1f0f9a11" accessCount="5" />
+  <entry documentId="not-a-guid" accessCount="7" />
+</accessLog>
