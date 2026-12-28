@@ -128,11 +128,31 @@ Scan the QR code with the Expo Go app on your phone. Since the phone is a separa
 
 ### Running the tests
 
+Unit tests (requires the .NET 10 SDK, no Docker):
+
 ```
-dotnet test tests/DocVault.Tests/DocVault.Tests.csproj
+dotnet test tests/DocVault.Tests --filter "Category!=Integration"
 ```
 
-The integration tests require the Docker stack to be running (`docker compose up -d`), since they exercise the full upload → OCR → summary → search flow against the real services rather than mocks.
+#### HOWTO: integration test
+
+The integration test covers the full user story (upload → OCR → summary → search) against the running services. Only Gemini is replaced by a fake (`docker-compose.test.yml`), so no API key is needed.
+
+Requirements: Docker Desktop and the .NET 10 SDK.
+
+1. Start the stack with the fake and wait until all containers are running:
+   ```
+   docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
+   ```
+2. Run the test:
+   ```
+   dotnet test tests/DocVault.Tests --filter "Category=Integration"
+   ```
+   Expected result: `Passed! - Failed: 0, Passed: 1`
+3. Switch back to Gemini:
+   ```
+   docker compose up -d
+   ```
 
 ## Design notes
 

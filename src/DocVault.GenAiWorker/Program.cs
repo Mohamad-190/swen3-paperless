@@ -50,6 +50,9 @@ builder.Services.AddHttpClient<IGenAiSummarizer, GeminiSummarizer>()
         }
     });
 
+if (builder.Configuration.GetValue<bool>($"{GenAiOptions.SectionName}:{nameof(GenAiOptions.UseFake)}"))
+    builder.Services.AddSingleton<IGenAiSummarizer, FakeSummarizer>();
+
 builder.Services.AddSingleton<IGenAiMessageHandler, GenAiMessageHandler>();
 builder.Services.AddHostedService<GenAiQueueWorker>();
 
