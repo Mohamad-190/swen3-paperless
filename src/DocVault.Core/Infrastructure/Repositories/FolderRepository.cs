@@ -25,6 +25,7 @@ public class FolderRepository : IFolderRepository
     {
         return await _context.Folders
             .Include(f => f.Documents)
+            .ThenInclude(d => d.Tags)
             .FirstOrDefaultAsync(f => f.Id == id, ct);
     }
 

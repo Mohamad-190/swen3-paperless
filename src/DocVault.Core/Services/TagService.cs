@@ -62,7 +62,7 @@ public class TagService : ITagService
 
     public async Task AssignToDocumentAsync(Guid documentId, Guid tagId, CancellationToken ct = default)
     {
-        var document = await _documentRepository.GetByIdWithTagsAsync(documentId, ct)
+        var document = await _documentRepository.GetByIdAsync(documentId, ct)
             ?? throw new DocumentNotFoundException(documentId);
 
         var tag = await _repository.GetByIdAsync(tagId, ct)
@@ -78,7 +78,7 @@ public class TagService : ITagService
 
     public async Task RemoveFromDocumentAsync(Guid documentId, Guid tagId, CancellationToken ct = default)
     {
-        var document = await _documentRepository.GetByIdWithTagsAsync(documentId, ct)
+        var document = await _documentRepository.GetByIdAsync(documentId, ct)
             ?? throw new DocumentNotFoundException(documentId);
 
         var tag = document.Tags.FirstOrDefault(t => t.Id == tagId);

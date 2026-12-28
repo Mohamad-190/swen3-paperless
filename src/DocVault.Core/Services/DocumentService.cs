@@ -231,7 +231,8 @@ public class DocumentService : IDocumentService
             Status = entity.Status,
             UploadedAt = entity.UploadedAt,
             UpdatedAt = entity.UpdatedAt,
-            FolderId = entity.FolderId
+            FolderId = entity.FolderId,
+            Tags = entity.Tags.Select(t => new DocumentTagDto { Id = t.Id, Name = t.Name }).ToList()
         };
     }
 }

@@ -217,6 +217,21 @@ public class DocumentServiceTests
     }
 
     [Fact]
+    public async Task GetByIdAsync_DocumentWithTag_ReturnsTag()
+    {
+        var entity = CreateEntity();
+        var tag = new TagEntity { Id = Guid.NewGuid(), Name = "Miete" };
+        entity.Tags.Add(tag);
+        _repository.GetByIdAsync(entity.Id, Arg.Any<CancellationToken>()).Returns(entity);
+
+        var result = await _service.GetByIdAsync(entity.Id);
+
+        var resultTag = Assert.Single(result.Tags);
+        Assert.Equal(tag.Id, resultTag.Id);
+        Assert.Equal("Miete", resultTag.Name);
+    }
+
+    [Fact]
     public async Task GetByIdAsync_UnknownId_ThrowsNotFound()
     {
         var id = Guid.NewGuid();

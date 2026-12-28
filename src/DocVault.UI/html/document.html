@@ -67,6 +67,18 @@
                 <pre class="ocr-text" id="docContent"></pre>
             </section>
 
+            <section class="panel" aria-labelledby="tagsHeading">
+                <h2 id="tagsHeading">Tags</h2>
+                <ul class="tag-list" id="tagList"></ul>
+                <form id="tagForm" class="tag-form" novalidate>
+                    <label for="tagName" class="visually-hidden">Tag hinzufügen</label>
+                    <input type="text" id="tagName" maxlength="50" placeholder="z. B. Rechnung" list="tagOptions">
+                    <datalist id="tagOptions"></datalist>
+                    <button type="submit" class="btn btn-secondary" id="tagButton">Hinzufügen</button>
+                </form>
+                <p class="form-message" id="tagMessage" role="status" aria-live="polite"></p>
+            </section>
+
             <section class="panel" aria-labelledby="editHeading">
                 <h2 id="editHeading">Bearbeiten</h2>
                 <form id="editForm" novalidate>

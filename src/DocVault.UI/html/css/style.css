@@ -688,6 +688,34 @@ input[aria-invalid="true"] {
     color: var(--muted);
 }
 
+.tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+}
+
+.tag-list .badge {
+    background: var(--surface-sunken);
+}
+
+.tag-remove {
+    padding: 0 0 0 4px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.tag-form {
+    display: flex;
+    gap: 12px;
+    max-width: 420px;
+}
+
 .edit-fields {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 220px auto;
