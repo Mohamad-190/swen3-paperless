@@ -1,6 +1,17 @@
-import { getDocument, getDocumentContent, updateDocument, deleteDocument, getFolders, ApiError } from "./api.js";
+import {
+    getDocument,
+    getDocumentContent,
+    updateDocument,
+    deleteDocument,
+    getFolders,
+    getTags,
+    createTag,
+    assignTagToDocument,
+    removeTagFromDocument,
+    ApiError
+} from "./api.js";
 import { validateRequired } from "./validate.js";
-import { statusBadge, formatType, formatSize, formatDate, showMessage, clearMessage } from "./format.js";
+import { escapeHtml, statusBadge, formatType, formatSize, formatDate, showMessage, clearMessage } from "./format.js";
 
 const documentId = new URLSearchParams(window.location.search).get("id");
 
@@ -20,6 +31,12 @@ const el = {
     updatedAt: document.getElementById("docUpdatedAt"),
     summary: document.getElementById("docSummary"),
     content: document.getElementById("docContent"),
+    tagList: document.getElementById("tagList"),
+    tagForm: document.getElementById("tagForm"),
+    tagName: document.getElementById("tagName"),
+    tagOptions: document.getElementById("tagOptions"),
+    tagButton: document.getElementById("tagButton"),
+    tagMessage: document.getElementById("tagMessage"),
     editForm: document.getElementById("editForm"),
     editTitle: document.getElementById("editTitle"),
     editFolder: document.getElementById("editFolder"),
@@ -34,6 +51,7 @@ const el = {
 };
 
 let folders = [];
+let tags = [];
 
 function show(section) {
     for (const s of [el.loading, el.notFound, el.loadError, el.detail]) {
@@ -50,8 +68,9 @@ async function load() {
     }
 
     try {
-        const [doc, folderList] = await Promise.all([getDocument(documentId), getFolders()]);
+        const [doc, folderList, tagList] = await Promise.all([getDocument(documentId), getFolders(), getTags()]);
         folders = folderList;
+        tags = tagList;
         renderDocument(doc);
         renderFolderOptions(doc.folderId);
         show(el.detail);
@@ -102,6 +121,25 @@ function renderDocument(doc) {
         ?? "Noch keine Zusammenfassung. Sie wird automatisch erstellt, sobald der Text des Dokuments erkannt wurde.";
 
     el.editTitle.value = doc.title;
+    renderTags(doc.tags);
+}
+
+function renderTags(documentTags) {
+    el.tagList.innerHTML = documentTags.map(tag => `
+        <li class="badge">
+            ${escapeHtml(tag.name)}
+            <button type="button" class="tag-remove" data-tag-id="${tag.id}">
+                <span class="visually-hidden">Tag entfernen</span>×
+            </button>
+        </li>
+    `).join("") || '<li class="muted">Keine Tags</li>';
+
+    el.tagOptions.innerHTML = "";
+    for (const tag of tags) {
+        const option = document.createElement("option");
+        option.value = tag.name;
+        el.tagOptions.appendChild(option);
+    }
 }
 
 function renderFolderOptions(currentFolderId) {
@@ -114,6 +152,51 @@ function renderFolderOptions(currentFolderId) {
         el.editFolder.appendChild(option);
     }
 }
+
+// Vorhandenen Tag zuweisen oder, falls es ihn noch nicht gibt, vorher anlegen.
+el.tagForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    el.tagName.removeAttribute("aria-invalid");
+
+    const name = el.tagName.value.trim();
+    const nameError = validateRequired(name, "Tag", 50);
+    if (nameError) {
+        el.tagName.setAttribute("aria-invalid", "true");
+        showMessage(el.tagMessage, nameError, "error");
+        el.tagName.focus();
+        return;
+    }
+
+    el.tagButton.disabled = true;
+    try {
+        let tag = tags.find(t => t.name === name);
+        if (!tag) {
+            tag = await createTag({ name });
+            tags.push(tag);
+        }
+        await assignTagToDocument(documentId, tag.id);
+        renderTags((await getDocument(documentId)).tags);
+        el.tagForm.reset();
+        clearMessage(el.tagMessage);
+    } catch (err) {
+        showMessage(el.tagMessage, err instanceof ApiError ? err.message : "Unerwarteter Fehler.", "error");
+    } finally {
+        el.tagButton.disabled = false;
+    }
+});
+
+el.tagList.addEventListener("click", async (e) => {
+    const button = e.target.closest(".tag-remove");
+    if (!button) return;
+    button.disabled = true;
+    try {
+        await removeTagFromDocument(documentId, button.dataset.tagId);
+        renderTags((await getDocument(documentId)).tags);
+    } catch (err) {
+        button.disabled = false;
+        showMessage(el.tagMessage, err instanceof ApiError ? err.message : "Unerwarteter Fehler.", "error");
+    }
+});
 
 el.editForm.addEventListener("submit", async (e) => {
     e.preventDefault();

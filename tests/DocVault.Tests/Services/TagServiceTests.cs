@@ -71,7 +71,7 @@ public class TagServiceTests
     {
         var document = new DocumentEntity { Id = Guid.NewGuid(), Title = "Invoice" };
         var tag = new TagEntity { Id = Guid.NewGuid(), Name = "Invoice" };
-        _documentRepository.GetByIdWithTagsAsync(document.Id, Arg.Any<CancellationToken>()).Returns(document);
+        _documentRepository.GetByIdAsync(document.Id, Arg.Any<CancellationToken>()).Returns(document);
         _repository.GetByIdAsync(tag.Id, Arg.Any<CancellationToken>()).Returns(tag);
 
         await _service.AssignToDocumentAsync(document.Id, tag.Id);
@@ -84,7 +84,7 @@ public class TagServiceTests
     public async Task AssignToDocumentAsync_UnknownDocument_ThrowsNotFound()
     {
         var documentId = Guid.NewGuid();
-        _documentRepository.GetByIdWithTagsAsync(documentId, Arg.Any<CancellationToken>())
+        _documentRepository.GetByIdAsync(documentId, Arg.Any<CancellationToken>())
             .Returns((DocumentEntity?)null);
 
         await Assert.ThrowsAsync<DocumentNotFoundException>(
@@ -95,7 +95,7 @@ public class TagServiceTests
     public async Task AssignToDocumentAsync_UnknownTag_ThrowsNotFound()
     {
         var document = new DocumentEntity { Id = Guid.NewGuid(), Title = "Invoice" };
-        _documentRepository.GetByIdWithTagsAsync(document.Id, Arg.Any<CancellationToken>()).Returns(document);
+        _documentRepository.GetByIdAsync(document.Id, Arg.Any<CancellationToken>()).Returns(document);
         _repository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((TagEntity?)null);
 
         await Assert.ThrowsAsync<TagNotFoundException>(
@@ -108,7 +108,7 @@ public class TagServiceTests
         var document = new DocumentEntity { Id = Guid.NewGuid(), Title = "Invoice" };
         var tag = new TagEntity { Id = Guid.NewGuid(), Name = "Invoice" };
         document.Tags.Add(tag);
-        _documentRepository.GetByIdWithTagsAsync(document.Id, Arg.Any<CancellationToken>()).Returns(document);
+        _documentRepository.GetByIdAsync(document.Id, Arg.Any<CancellationToken>()).Returns(document);
 
         await _service.RemoveFromDocumentAsync(document.Id, tag.Id);
 

@@ -16,16 +16,12 @@ public class DocumentRepository : IDocumentRepository
     {
         return await _context.Documents
             .AsNoTracking()
+            .Include(d => d.Tags)
             .OrderByDescending(d => d.UploadedAt)
             .ToListAsync(ct);
     }
 
     public async Task<DocumentEntity?> GetByIdAsync(Guid id, CancellationToken ct = default)
-    {
-        return await _context.Documents.FirstOrDefaultAsync(d => d.Id == id, ct);
-    }
-
-    public async Task<DocumentEntity?> GetByIdWithTagsAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.Documents
             .Include(d => d.Tags)
