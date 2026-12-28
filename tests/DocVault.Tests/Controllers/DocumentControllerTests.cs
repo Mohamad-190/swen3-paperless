@@ -83,4 +83,28 @@ public class DocumentControllerTests
         Assert.IsType<NoContentResult>(result);
         await _service.Received(1).DeleteAsync(id, Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task GetById_ReturnsOkWithDocument()
+    {
+        var document = new DocumentDto { Id = Guid.NewGuid() };
+        _service.GetByIdAsync(document.Id, Arg.Any<CancellationToken>()).Returns(document);
+
+        var ok = Assert.IsType<OkObjectResult>((await _controller.GetById(document.Id, default)).Result);
+
+        Assert.Same(document, ok.Value);
+    }
+
+    [Fact]
+    public async Task Update_ReturnsOkWithDocument()
+    {
+        var document = new DocumentDto { Id = Guid.NewGuid() };
+        var dto = new UpdateDocumentDto { Title = "New" };
+        _service.UpdateAsync(document.Id, dto, Arg.Any<CancellationToken>()).Returns(document);
+
+        var ok = Assert.IsType<OkObjectResult>((await _controller.Update(document.Id, dto, default)).Result);
+
+        Assert.Same(document, ok.Value);
+    }
+
 }

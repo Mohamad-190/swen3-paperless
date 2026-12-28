@@ -1,5 +1,6 @@
 using System.Text;
 using DocVault.BatchService;
+using DocVault.Core.Validation;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace DocVault.Tests.BatchService;
@@ -8,7 +9,7 @@ public class AccessLogParserTests
 {
     private const string DocumentId = "3f2b8c1e-6a0d-4a55-9a53-0c7f1f0f9a11";
 
-    private readonly AccessLogParser _parser = new(NullLogger<AccessLogParser>.Instance);
+    private readonly AccessLogParser _parser = new(new AccessStatisticValidator(), NullLogger<AccessLogParser>.Instance);
 
     private static MemoryStream Xml(string xml) => new(Encoding.UTF8.GetBytes(xml));
 

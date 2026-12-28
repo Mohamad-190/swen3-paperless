@@ -1,21 +1,24 @@
 using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
-using DocVault.Core.Model;
+using DocVault.Core.BusinessEntities;
+using FluentValidation;
 
 namespace DocVault.BatchService;
 
 // Liest eine Zugriffslog-Datei (Format siehe batch/samples).
 public sealed class AccessLogParser : IAccessLogParser
 {
+    private readonly IValidator<AccessStatistic> _validator;
     private readonly ILogger<AccessLogParser> _logger;
 
-    public AccessLogParser(ILogger<AccessLogParser> logger)
+    public AccessLogParser(IValidator<AccessStatistic> validator, ILogger<AccessLogParser> logger)
     {
+        _validator = validator;
         _logger = logger;
     }
 
-    public IReadOnlyList<AccessStatisticEntity> Parse(Stream xml)
+    public IReadOnlyList<AccessStatistic> Parse(Stream xml)
     {
         var root = LoadRoot(xml);
 
@@ -27,31 +30,40 @@ public sealed class AccessLogParser : IAccessLogParser
                 DateTimeStyles.None, out var date))
             throw new InvalidAccessLogException("Attribute 'date' is missing or not in the format yyyy-MM-dd.");
 
-        var statistics = new Dictionary<Guid, AccessStatisticEntity>();
+        var statistics = new Dictionary<Guid, AccessStatistic>();
         foreach (var entry in root.Elements("entry"))
         {
             // Ein ungueltiger Eintrag soll nicht die ganze Datei verwerfen.
-            if (!Guid.TryParse(entry.Attribute("documentId")?.Value, out var documentId) ||
-                !int.TryParse(entry.Attribute("accessCount")?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var count))
+            var statistic = ParseEntry(entry, source.Trim(), date);
+            if (statistic is null || !_validator.Validate(statistic).IsValid)
             {
                 _logger.LogWarning("Skipping invalid entry: {Entry}", entry);
                 continue;
             }
 
-            if (statistics.TryGetValue(documentId, out var existing))
-                existing.AccessCount += count;
+            if (statistics.TryGetValue(statistic.DocumentId, out var existing))
+                existing.AccessCount += statistic.AccessCount;
             else
-                statistics[documentId] = new AccessStatisticEntity
-                {
-                    Id = Guid.NewGuid(),
-                    DocumentId = documentId,
-                    AccessDate = date,
-                    Source = source.Trim(),
-                    AccessCount = count
-                };
+                statistics[statistic.DocumentId] = statistic;
         }
 
         return statistics.Values.ToList();
+    }
+
+    private static AccessStatistic? ParseEntry(XElement entry, string source, DateOnly date)
+    {
+        if (!Guid.TryParse(entry.Attribute("documentId")?.Value, out var documentId) ||
+            !int.TryParse(entry.Attribute("accessCount")?.Value, CultureInfo.InvariantCulture, out var accessCount))
+            return null;
+
+        return new AccessStatistic
+        {
+            Id = Guid.NewGuid(),
+            DocumentId = documentId,
+            AccessDate = date,
+            Source = source,
+            AccessCount = accessCount
+        };
     }
 
     private static XElement LoadRoot(Stream xml)

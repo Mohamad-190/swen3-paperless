@@ -1,4 +1,6 @@
-using DocVault.Core.Model;
+using DocVault.Core.BusinessEntities;
+using DocVault.Core.Exceptions;
+using DocVault.Core.Mapping;
 using Microsoft.EntityFrameworkCore;
 
 namespace DocVault.Core.Infrastructure.Repositories;
@@ -12,20 +14,19 @@ public class TagRepository : ITagRepository
         _context = context;
     }
 
-    public async Task<IReadOnlyList<TagEntity>> GetAllAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<Tag>> GetAllAsync(CancellationToken ct = default)
     {
-        return await _context.Tags
+        var entities = await _context.Tags
             .AsNoTracking()
             .Include(t => t.Documents)
             .OrderBy(t => t.Name)
             .ToListAsync(ct);
+        return entities.Select(e => e.ToBusiness()).ToList();
     }
 
-    public async Task<TagEntity?> GetByIdAsync(Guid id, CancellationToken ct = default)
+    public async Task<bool> ExistsAsync(Guid id, CancellationToken ct = default)
     {
-        return await _context.Tags
-            .Include(t => t.Documents)
-            .FirstOrDefaultAsync(t => t.Id == id, ct);
+        return await _context.Tags.AnyAsync(t => t.Id == id, ct);
     }
 
     public async Task<bool> ExistsAsync(string name, CancellationToken ct = default)
@@ -33,16 +34,17 @@ public class TagRepository : ITagRepository
         return await _context.Tags.AnyAsync(t => t.Name == name, ct);
     }
 
-    public async Task<TagEntity> AddAsync(TagEntity tag, CancellationToken ct = default)
+    public async Task<Tag> AddAsync(Tag tag, CancellationToken ct = default)
     {
-        _context.Tags.Add(tag);
+        _context.Tags.Add(tag.ToEntity());
         await _context.SaveChangesAsync(ct);
         return tag;
     }
 
-    public async Task DeleteAsync(TagEntity tag, CancellationToken ct = default)
+    public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
-        _context.Tags.Remove(tag);
+        var entity = await _context.Tags.FindAsync([id], ct) ?? throw new TagNotFoundException(id);
+        _context.Tags.Remove(entity);
         await _context.SaveChangesAsync(ct);
     }
 }

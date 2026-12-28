@@ -46,7 +46,7 @@ public sealed class ElasticsearchIndexer : ISearchIndexer
             _logger.LogError("Indexing document {DocumentId} into {Index} failed: {DebugInfo}",
                 entry.DocumentId, _options.IndexName, response.DebugInformation);
 
-            var reason = response.ElasticsearchServerError?.Error.Reason ?? "unknown error";
+            var reason = response.ElasticsearchServerError?.Error?.Reason ?? "unknown error";
             throw response.TryGetOriginalException(out var original) && original is not null
                 ? new SearchException($"Indexing failed: {reason}", original)
                 : new SearchException($"Indexing failed: {reason}");
@@ -82,7 +82,7 @@ public sealed class ElasticsearchIndexer : ISearchIndexer
             _logger.LogError("Searching {Index} for '{Query}' failed: {DebugInfo}",
                 _options.IndexName, query, response.DebugInformation);
 
-            var reason = response.ElasticsearchServerError?.Error.Reason ?? "unknown error";
+            var reason = response.ElasticsearchServerError?.Error?.Reason ?? "unknown error";
             throw response.TryGetOriginalException(out var original) && original is not null
                 ? new SearchException($"Search failed: {reason}", original)
                 : new SearchException($"Search failed: {reason}");

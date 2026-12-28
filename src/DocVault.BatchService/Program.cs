@@ -1,6 +1,9 @@
 using DocVault.BatchService;
+using DocVault.Core.BusinessEntities;
 using DocVault.Core.Infrastructure;
 using DocVault.Core.Infrastructure.Repositories;
+using DocVault.Core.Validation;
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Quartz;
 
@@ -9,6 +12,7 @@ var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddDbContext<DocVaultDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DocVaultDb")));
 builder.Services.AddScoped<IAccessStatisticRepository, AccessStatisticRepository>();
+builder.Services.AddSingleton<IValidator<AccessStatistic>, AccessStatisticValidator>();
 builder.Services.AddSingleton<IAccessLogParser, AccessLogParser>();
 
 // Zeitplan, Ordner und Dateinamensmuster kommen aus der Konfiguration (Abschnitt "Batch" / Batch__* Env-Variablen)

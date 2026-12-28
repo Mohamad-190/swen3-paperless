@@ -1,4 +1,5 @@
-using DocVault.Core.Model;
+using DocVault.Core.BusinessEntities;
+using DocVault.Core.Mapping;
 using Microsoft.EntityFrameworkCore;
 
 namespace DocVault.Core.Infrastructure.Repositories;
@@ -12,7 +13,7 @@ public class AccessStatisticRepository : IAccessStatisticRepository
         _context = context;
     }
 
-    public async Task UpsertAsync(IReadOnlyList<AccessStatisticEntity> statistics, CancellationToken ct = default)
+    public async Task UpsertAsync(IReadOnlyList<AccessStatistic> statistics, CancellationToken ct = default)
     {
         foreach (var statistic in statistics)
         {
@@ -22,7 +23,7 @@ public class AccessStatisticRepository : IAccessStatisticRepository
                 a.Source == statistic.Source, ct);
 
             if (existing is null)
-                _context.AccessStatistics.Add(statistic);
+                _context.AccessStatistics.Add(statistic.ToEntity());
             else
                 existing.AccessCount = statistic.AccessCount;
         }

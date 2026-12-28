@@ -1,9 +1,11 @@
+using DocVault.Core.BusinessEntities;
 using DocVault.Core.Dtos;
 using DocVault.Core.Exceptions;
 using DocVault.Core.Infrastructure.Repositories;
 using DocVault.Core.Model;
 using DocVault.Core.ServiceAgents;
 using DocVault.Core.Services;
+using DocVault.Core.Validation;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
@@ -20,17 +22,17 @@ public class DocumentServiceTests
 
     public DocumentServiceTests()
     {
-        _service = new DocumentService(_repository, _folderRepository, _queuePublisher, _storage, _searchIndexer, NullLogger<DocumentService>.Instance);
+        _service = new DocumentService(_repository, _folderRepository, _queuePublisher, _storage, _searchIndexer, new DocumentValidator(), NullLogger<DocumentService>.Instance);
 
-        _repository.AddAsync(Arg.Any<DocumentEntity>(), Arg.Any<CancellationToken>())
-            .Returns(call => call.Arg<DocumentEntity>());
+        _repository.AddAsync(Arg.Any<Document>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Document>());
     }
 
     // Helper mit gueltigem PDF-Inhalt, damit die Tests nicht ueberall einen Stream bauen muessen.
     private static CreateDocumentCommand CreateCommand(string title, string fileName, string contentType, long fileSize, Guid? folderId = null) =>
         new(title, fileName, contentType, fileSize, folderId, new MemoryStream("%PDF-1.4"u8.ToArray()));
 
-    private static DocumentEntity CreateEntity(string title = "Invoice") => new()
+    private static Document CreateEntity(string title = "Invoice") => new()
     {
         Id = Guid.NewGuid(),
         Title = title,
@@ -50,7 +52,7 @@ public class DocumentServiceTests
         Assert.Equal("Invoice", result.Title);
         Assert.Equal(DocumentStatus.Uploaded, result.Status);
         await _repository.Received(1).AddAsync(
-            Arg.Is<DocumentEntity>(d => d.FileName == "invoice.pdf" && d.FileSize == 1024),
+            Arg.Is<Document>(d => d.FileName == "invoice.pdf" && d.FileSize == 1024),
             Arg.Any<CancellationToken>());
     }
 
@@ -60,7 +62,7 @@ public class DocumentServiceTests
         await Assert.ThrowsAsync<InvalidDocumentException>(
             () => _service.CreateAsync(CreateCommand("   ", "invoice.pdf", "application/pdf", 1024, null)));
 
-        await _repository.DidNotReceive().AddAsync(Arg.Any<DocumentEntity>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Document>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -103,7 +105,7 @@ public class DocumentServiceTests
         await Assert.ThrowsAsync<StorageException>(
             () => _service.CreateAsync(CreateCommand("Invoice", "invoice.pdf", "application/pdf", 1024, null)));
 
-        await _repository.DidNotReceive().AddAsync(Arg.Any<DocumentEntity>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Document>(), Arg.Any<CancellationToken>());
         await _queuePublisher.DidNotReceive().PublishDocumentUploadedAsync(
             Arg.Any<DocumentUploadedMessage>(), Arg.Any<CancellationToken>());
     }
@@ -111,8 +113,8 @@ public class DocumentServiceTests
     [Fact]
     public async Task CreateAsync_SaveFails_DoesNotPublish()
     {
-        _repository.AddAsync(Arg.Any<DocumentEntity>(), Arg.Any<CancellationToken>())
-            .Returns<DocumentEntity>(_ => throw new InvalidOperationException("db down"));
+        _repository.AddAsync(Arg.Any<Document>(), Arg.Any<CancellationToken>())
+            .Returns<Document>(_ => throw new InvalidOperationException("db down"));
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => _service.CreateAsync(CreateCommand("Invoice", "invoice.pdf", "application/pdf", 1024, null)));
@@ -131,7 +133,7 @@ public class DocumentServiceTests
             () => _service.CreateAsync(CreateCommand("Invoice", "invoice.pdf", "application/pdf", 1024, null)));
 
         await _repository.Received(1).UpdateAsync(
-            Arg.Is<DocumentEntity>(d => d.Status == DocumentStatus.Failed), Arg.Any<CancellationToken>());
+            Arg.Is<Document>(d => d.Status == DocumentStatus.Failed), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -140,7 +142,7 @@ public class DocumentServiceTests
         await Assert.ThrowsAsync<InvalidDocumentException>(
             () => _service.CreateAsync(CreateCommand("Invoice", "invoice.exe", "application/x-msdownload", 1024, null)));
 
-        await _repository.DidNotReceive().AddAsync(Arg.Any<DocumentEntity>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Document>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -151,7 +153,7 @@ public class DocumentServiceTests
         await Assert.ThrowsAsync<InvalidDocumentException>(
             () => _service.CreateAsync(CreateCommand("Invoice", "invoice.pdf", "application/pdf", tooLarge, null)));
 
-        await _repository.DidNotReceive().AddAsync(Arg.Any<DocumentEntity>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Document>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -169,7 +171,7 @@ public class DocumentServiceTests
     public async Task CreateAsync_UnknownFolder_ThrowsAndDoesNotUpload()
     {
         var folderId = Guid.NewGuid();
-        _folderRepository.GetByIdAsync(folderId, Arg.Any<CancellationToken>()).Returns((FolderEntity?)null);
+        _folderRepository.GetByIdAsync(folderId, Arg.Any<CancellationToken>()).Returns((Folder?)null);
 
         await Assert.ThrowsAsync<FolderNotFoundException>(
             () => _service.CreateAsync(CreateCommand("Invoice", "invoice.pdf", "application/pdf", 1024, folderId)));
@@ -207,7 +209,7 @@ public class DocumentServiceTests
         var existing = CreateEntity("Existing");
         _searchIndexer.SearchAsync("hello", Arg.Any<CancellationToken>())
             .Returns(new List<Guid> { deletedId, existing.Id });
-        _repository.GetByIdAsync(deletedId, Arg.Any<CancellationToken>()).Returns((DocumentEntity?)null);
+        _repository.GetByIdAsync(deletedId, Arg.Any<CancellationToken>()).Returns((Document?)null);
         _repository.GetByIdAsync(existing.Id, Arg.Any<CancellationToken>()).Returns(existing);
 
         var results = await _service.SearchAsync("hello");
@@ -217,10 +219,28 @@ public class DocumentServiceTests
     }
 
     [Fact]
+    public async Task GetAllAsync_ReturnsAllDocuments()
+    {
+        _repository.GetAllAsync(Arg.Any<CancellationToken>()).Returns([CreateEntity("First"), CreateEntity("Second")]);
+
+        Assert.Equal(["First", "Second"], (await _service.GetAllAsync()).Select(d => d.Title));
+    }
+
+    [Fact]
+    public async Task GetContentAsync_ReturnsRecognizedText()
+    {
+        var entity = CreateEntity();
+        _repository.GetByIdAsync(entity.Id, Arg.Any<CancellationToken>()).Returns(entity);
+        _searchIndexer.GetContentAsync(entity.Id, Arg.Any<CancellationToken>()).Returns("Hello");
+
+        Assert.Equal("Hello", (await _service.GetContentAsync(entity.Id)).Content);
+    }
+
+    [Fact]
     public async Task GetByIdAsync_DocumentWithTag_ReturnsTag()
     {
         var entity = CreateEntity();
-        var tag = new TagEntity { Id = Guid.NewGuid(), Name = "Miete" };
+        var tag = new Tag { Id = Guid.NewGuid(), Name = "Miete" };
         entity.Tags.Add(tag);
         _repository.GetByIdAsync(entity.Id, Arg.Any<CancellationToken>()).Returns(entity);
 
@@ -235,7 +255,7 @@ public class DocumentServiceTests
     public async Task GetByIdAsync_UnknownId_ThrowsNotFound()
     {
         var id = Guid.NewGuid();
-        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((DocumentEntity?)null);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Document?)null);
 
         var ex = await Assert.ThrowsAsync<DocumentNotFoundException>(() => _service.GetByIdAsync(id));
 
@@ -260,12 +280,12 @@ public class DocumentServiceTests
     public async Task UpdateAsync_UnknownId_ThrowsNotFound()
     {
         var id = Guid.NewGuid();
-        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((DocumentEntity?)null);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Document?)null);
 
         await Assert.ThrowsAsync<DocumentNotFoundException>(
             () => _service.UpdateAsync(id, new UpdateDocumentDto { Title = "New" }));
 
-        await _repository.DidNotReceive().UpdateAsync(Arg.Any<DocumentEntity>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().UpdateAsync(Arg.Any<Document>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -277,7 +297,7 @@ public class DocumentServiceTests
 
         await _service.DeleteAsync(entity.Id);
 
-        await _repository.Received(1).DeleteAsync(entity, Arg.Any<CancellationToken>());
+        await _repository.Received(1).DeleteAsync(entity.Id, Arg.Any<CancellationToken>());
         await _storage.Received(1).DeleteAsync("object-key-1", Arg.Any<CancellationToken>());
         await _searchIndexer.Received(1).DeleteAsync(entity.Id, Arg.Any<CancellationToken>());
     }
@@ -286,10 +306,10 @@ public class DocumentServiceTests
     public async Task DeleteAsync_UnknownId_ThrowsNotFound()
     {
         var id = Guid.NewGuid();
-        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((DocumentEntity?)null);
+        _repository.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns((Document?)null);
 
         await Assert.ThrowsAsync<DocumentNotFoundException>(() => _service.DeleteAsync(id));
 
-        await _repository.DidNotReceive().DeleteAsync(Arg.Any<DocumentEntity>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 }

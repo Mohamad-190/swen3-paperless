@@ -1,8 +1,9 @@
+using DocVault.Core.BusinessEntities;
 using DocVault.Core.Dtos;
 using DocVault.Core.Exceptions;
 using DocVault.Core.Infrastructure.Repositories;
-using DocVault.Core.Model;
 using DocVault.Core.Services;
+using DocVault.Core.Validation;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
@@ -16,10 +17,10 @@ public class FolderServiceTests
 
     public FolderServiceTests()
     {
-        _service = new FolderService(_repository, _documentRepository, NullLogger<FolderService>.Instance);
+        _service = new FolderService(_repository, _documentRepository, new FolderValidator(), NullLogger<FolderService>.Instance);
 
-        _repository.AddAsync(Arg.Any<FolderEntity>(), Arg.Any<CancellationToken>())
-            .Returns(call => call.Arg<FolderEntity>());
+        _repository.AddAsync(Arg.Any<Folder>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Folder>());
     }
 
     [Fact]
@@ -31,7 +32,7 @@ public class FolderServiceTests
         Assert.Equal("Invoices", result.Name);
         Assert.Equal("Scans", result.Description);
         await _repository.Received(1).AddAsync(
-            Arg.Is<FolderEntity>(f => f.Name == "Invoices"),
+            Arg.Is<Folder>(f => f.Name == "Invoices"),
             Arg.Any<CancellationToken>());
     }
 
@@ -41,50 +42,50 @@ public class FolderServiceTests
         await Assert.ThrowsAsync<InvalidFolderException>(
             () => _service.CreateAsync(new CreateFolderDto { Name = "   " }));
 
-        await _repository.DidNotReceive().AddAsync(Arg.Any<FolderEntity>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().AddAsync(Arg.Any<Folder>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task DeleteAsync_FolderWithDocuments_ThrowsAndDoesNotDelete()
     {
-        var folder = new FolderEntity { Id = Guid.NewGuid(), Name = "Invoices", CreatedAt = DateTime.UtcNow };
-        folder.Documents.Add(new DocumentEntity { Id = Guid.NewGuid(), Title = "Invoice" });
+        var folder = new Folder { Id = Guid.NewGuid(), Name = "Invoices", CreatedAt = DateTime.UtcNow };
+        folder.Documents.Add(new Document { Id = Guid.NewGuid(), Title = "Invoice" });
         _repository.GetByIdAsync(folder.Id, Arg.Any<CancellationToken>()).Returns(folder);
 
         await Assert.ThrowsAsync<InvalidFolderException>(() => _service.DeleteAsync(folder.Id));
 
-        await _repository.DidNotReceive().DeleteAsync(Arg.Any<FolderEntity>(), Arg.Any<CancellationToken>());
+        await _repository.DidNotReceive().DeleteAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task DeleteAsync_EmptyFolder_DeletesIt()
     {
-        var folder = new FolderEntity { Id = Guid.NewGuid(), Name = "Empty", CreatedAt = DateTime.UtcNow };
+        var folder = new Folder { Id = Guid.NewGuid(), Name = "Empty", CreatedAt = DateTime.UtcNow };
         _repository.GetByIdAsync(folder.Id, Arg.Any<CancellationToken>()).Returns(folder);
 
         await _service.DeleteAsync(folder.Id);
 
-        await _repository.Received(1).DeleteAsync(folder, Arg.Any<CancellationToken>());
+        await _repository.Received(1).DeleteAsync(folder.Id, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task MoveDocumentAsync_UnknownFolder_ThrowsNotFound()
     {
         var folderId = Guid.NewGuid();
-        _repository.GetByIdAsync(folderId, Arg.Any<CancellationToken>()).Returns((FolderEntity?)null);
+        _repository.GetByIdAsync(folderId, Arg.Any<CancellationToken>()).Returns((Folder?)null);
 
         var ex = await Assert.ThrowsAsync<FolderNotFoundException>(
             () => _service.MoveDocumentAsync(folderId, Guid.NewGuid()));
 
         Assert.Equal(folderId, ex.FolderId);
-        await _documentRepository.DidNotReceive().UpdateAsync(Arg.Any<DocumentEntity>(), Arg.Any<CancellationToken>());
+        await _documentRepository.DidNotReceive().UpdateAsync(Arg.Any<Document>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task MoveDocumentAsync_ExistingFolderAndDocument_SetsFolderId()
     {
-        var folder = new FolderEntity { Id = Guid.NewGuid(), Name = "Invoices", CreatedAt = DateTime.UtcNow };
-        var document = new DocumentEntity { Id = Guid.NewGuid(), Title = "Invoice" };
+        var folder = new Folder { Id = Guid.NewGuid(), Name = "Invoices", CreatedAt = DateTime.UtcNow };
+        var document = new Document { Id = Guid.NewGuid(), Title = "Invoice" };
         _repository.GetByIdAsync(folder.Id, Arg.Any<CancellationToken>()).Returns(folder);
         _documentRepository.GetByIdAsync(document.Id, Arg.Any<CancellationToken>()).Returns(document);
 
@@ -92,5 +93,41 @@ public class FolderServiceTests
 
         Assert.Equal(folder.Id, document.FolderId);
         await _documentRepository.Received(1).UpdateAsync(document, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ExistingFolder_ChangesNameAndDescription()
+    {
+        var folder = new Folder { Id = Guid.NewGuid(), Name = "Old" };
+        _repository.GetByIdAsync(folder.Id, Arg.Any<CancellationToken>()).Returns(folder);
+
+        var result = await _service.UpdateAsync(folder.Id, new UpdateFolderDto { Name = " New ", Description = "Scans" });
+
+        Assert.Equal("New", result.Name);
+        Assert.Equal("Scans", result.Description);
+        await _repository.Received(1).UpdateAsync(folder, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_NameTooLong_ThrowsAndDoesNotSave()
+    {
+        var folder = new Folder { Id = Guid.NewGuid(), Name = "Old" };
+        _repository.GetByIdAsync(folder.Id, Arg.Any<CancellationToken>()).Returns(folder);
+
+        await Assert.ThrowsAsync<InvalidFolderException>(
+            () => _service.UpdateAsync(folder.Id, new UpdateFolderDto { Name = new string('x', 101) }));
+
+        await _repository.DidNotReceive().UpdateAsync(Arg.Any<Folder>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetDocumentsAsync_ReturnsDocumentsAndCount()
+    {
+        var folder = new Folder { Id = Guid.NewGuid(), Name = "Invoices", Documents = [new Document { Title = "Invoice" }] };
+        _repository.GetByIdAsync(folder.Id, Arg.Any<CancellationToken>()).Returns(folder);
+        _repository.GetAllAsync(Arg.Any<CancellationToken>()).Returns([folder]);
+
+        Assert.Equal("Invoice", Assert.Single(await _service.GetDocumentsAsync(folder.Id)).Title);
+        Assert.Equal(1, Assert.Single(await _service.GetAllAsync()).DocumentCount);
     }
 }

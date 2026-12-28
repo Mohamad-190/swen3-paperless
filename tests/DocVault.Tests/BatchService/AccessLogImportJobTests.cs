@@ -1,6 +1,7 @@
 using DocVault.BatchService;
+using DocVault.Core.BusinessEntities;
 using DocVault.Core.Infrastructure.Repositories;
-using DocVault.Core.Model;
+using DocVault.Core.Validation;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -22,7 +23,7 @@ public sealed class AccessLogImportJobTests : IDisposable
         Directory.CreateDirectory(_input);
 
         _job = new AccessLogImportJob(
-            new AccessLogParser(NullLogger<AccessLogParser>.Instance),
+            new AccessLogParser(new AccessStatisticValidator(), NullLogger<AccessLogParser>.Instance),
             _repository,
             Options.Create(new BatchOptions { InputFolder = _input, ArchiveFolder = _archive }),
             NullLogger<AccessLogImportJob>.Instance);
@@ -43,7 +44,7 @@ public sealed class AccessLogImportJobTests : IDisposable
         await _job.ImportAsync();
 
         await _repository.Received(1).UpsertAsync(
-            Arg.Is<IReadOnlyList<AccessStatisticEntity>>(s => s.Count == 1 && s[0].AccessCount == 12), Arg.Any<CancellationToken>());
+            Arg.Is<IReadOnlyList<AccessStatistic>>(s => s.Count == 1 && s[0].AccessCount == 12), Arg.Any<CancellationToken>());
         Assert.False(File.Exists(Path.Combine(_input, "access-log-1.xml")));
         Assert.True(File.Exists(Path.Combine(_archive, "access-log-1.xml")));
     }
