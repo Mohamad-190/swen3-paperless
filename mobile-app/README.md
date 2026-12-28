@@ -50,7 +50,7 @@ Die Anzeige-Logik (Status-Farben, Dateigrößen-Formatierung, Fehlertexte) liegt
 ## Status
 
 - [x] Feature 1: Dokumentenliste (Home)
-- [ ] Feature 2: Suche
-- [ ] Feature 3: Dokument-Detail
-- [ ] Feature 4: Upload
-- [ ] Feature 5: Löschen
+- [x] Feature 2: Suche
+- [x] Feature 3: Dokument-Detail
+- [x] Feature 4: Upload
+- [x] Feature 5: Löschen
