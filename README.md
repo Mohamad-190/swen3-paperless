@@ -2,7 +2,7 @@
 
 DocVault is a self-hosted document management system: upload scanned documents or PDFs, and the system automatically extracts their text (OCR), generates an AI summary, and makes them fully searchable — all through an event-driven, microservice-style backend.
 
-Built as a university project (SWEN3) over five sprints, from the initial REST API and database design up to OCR processing, full-text search, and an AI summarization pipeline, plus a React Native companion app.
+Built as a university project (SWEN3) over six sprints, from the initial REST API and database design up to OCR processing, full-text search, an AI summarization pipeline and batch processing, plus a React Native companion app.
 
 ## Features
 
@@ -46,6 +46,8 @@ Built as a university project (SWEN3) over five sprints, from the initial REST A
 
 Each processing step runs as its own worker, decoupled via RabbitMQ queues. This means a slow AI response or a transient OCR failure never blocks the upload request itself — the document is immediately usable, and status/summary fields update once each background step completes.
 
+Diagrams, design decisions and the test strategy are described in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md) (German).
+
 ## Tech stack
 
 | Layer | Technology |
@@ -54,7 +56,7 @@ Each processing step runs as its own worker, decoupled via RabbitMQ queues. This
 | Database | PostgreSQL |
 | Object storage | RustFS (S3-compatible) |
 | Messaging | RabbitMQ |
-| Search | Elasticsearch |
+| Search | Elasticsearch, Kibana |
 | OCR | Ghostscript + Tesseract |
 | AI summarization | Google Gemini API |
 | Web frontend | HTML/CSS/vanilla JS |
@@ -161,3 +163,7 @@ A few decisions worth calling out:
 - **Service agent pattern**: every external system (messaging, storage, search, GenAI) is accessed through an interface in `Core/ServiceAgents`, with a concrete implementation, its own `Options` class, and its own exception type. All exceptions funnel through a single `GlobalExceptionHandler` that maps them to proper HTTP status codes.
 - **Idempotent message handlers**: both the OCR and GenAI handlers check the document's current state before processing, so a redelivered RabbitMQ message (which can happen) never does duplicate work.
 - **No secrets in code**: API keys and credentials are only ever injected via environment variables, never hardcoded or committed.
+
+## Use of AI tools
+
+The smartphone app and the pull requests #45 to #52 were created with AI coding tools (Claude Code).
