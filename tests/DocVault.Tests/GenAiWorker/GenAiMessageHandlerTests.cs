@@ -17,6 +17,7 @@ public class GenAiMessageHandlerTests
 {
     private readonly ISearchIndexer _searchIndexer = Substitute.For<ISearchIndexer>();
     private readonly IGenAiSummarizer _summarizer = Substitute.For<IGenAiSummarizer>();
+    private readonly ISummaryQueuePublisher _summaryPublisher = Substitute.For<ISummaryQueuePublisher>();
     private readonly IDocumentRepository _repository = Substitute.For<IDocumentRepository>();
     private readonly GenAiMessageHandler _handler;
 
@@ -30,7 +31,7 @@ public class GenAiMessageHandlerTests
         var provider = services.BuildServiceProvider();
         var scopeFactory = provider.GetRequiredService<IServiceScopeFactory>();
 
-        _handler = new GenAiMessageHandler(_searchIndexer, _summarizer, scopeFactory, NullLogger<GenAiMessageHandler>.Instance);
+        _handler = new GenAiMessageHandler(_searchIndexer, _summarizer, _summaryPublisher, scopeFactory, NullLogger<GenAiMessageHandler>.Instance);
 
         _document = new Document
         {
@@ -51,14 +52,14 @@ public class GenAiMessageHandlerTests
         JsonSerializer.SerializeToUtf8Bytes(new { documentId = _documentId });
 
     [Fact]
-    public async Task HandleAsync_ValidMessage_SavesSummary()
+    public async Task HandleAsync_ValidMessage_PublishesSummary()
     {
         var processed = await _handler.HandleAsync(ValidMessage());
 
         Assert.True(processed);
-        Assert.Equal("Kurze Zusammenfassung.", _document.Summary);
         await _summarizer.Received(1).SummarizeAsync("Hello World, this is the recognized text.", Arg.Any<CancellationToken>());
-        await _repository.Received(1).UpdateAsync(_document, Arg.Any<CancellationToken>());
+        await _summaryPublisher.Received(1).PublishSummaryCreatedAsync(
+            new SummaryCreatedMessage(_documentId, "Kurze Zusammenfassung."), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -70,7 +71,7 @@ public class GenAiMessageHandlerTests
 
         Assert.True(processed);
         await _summarizer.DidNotReceiveWithAnyArgs().SummarizeAsync(default!, default);
-        await _repository.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default);
+        await _summaryPublisher.DidNotReceiveWithAnyArgs().PublishSummaryCreatedAsync(default!, default);
     }
 
     [Fact]
@@ -105,7 +106,7 @@ public class GenAiMessageHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_GeminiFails_ReturnsFalseWithoutSaving()
+    public async Task HandleAsync_GeminiFails_ReturnsFalseWithoutPublishing()
     {
         _summarizer.SummarizeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new GenAiException("gemini down"));
@@ -113,7 +114,7 @@ public class GenAiMessageHandlerTests
         var processed = await _handler.HandleAsync(ValidMessage());
 
         Assert.False(processed);
-        await _repository.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default);
+        await _summaryPublisher.DidNotReceiveWithAnyArgs().PublishSummaryCreatedAsync(default!, default);
     }
 
     [Fact]

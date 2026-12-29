@@ -289,6 +289,24 @@ public class DocumentServiceTests
     }
 
     [Fact]
+    public async Task SaveSummaryAsync_ExistingDocument_StoresSummary()
+    {
+        var entity = CreateEntity();
+        _repository.GetByIdAsync(entity.Id, Arg.Any<CancellationToken>()).Returns(entity);
+
+        await _service.SaveSummaryAsync(entity.Id, "Kurze Zusammenfassung.");
+
+        await _repository.Received(1).UpdateAsync(
+            Arg.Is<Document>(d => d.Summary == "Kurze Zusammenfassung."), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SaveSummaryAsync_UnknownId_ThrowsNotFound()
+    {
+        await Assert.ThrowsAsync<DocumentNotFoundException>(() => _service.SaveSummaryAsync(Guid.NewGuid(), "Text"));
+    }
+
+    [Fact]
     public async Task DeleteAsync_ExistingDocument_DeletesItEverywhere()
     {
         var entity = CreateEntity();

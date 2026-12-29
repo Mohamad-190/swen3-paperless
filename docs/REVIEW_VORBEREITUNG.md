@@ -3,7 +3,7 @@
 Pfade ohne Präfix liegen in `src/DocVault.Core`. Diagramme: [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 **1. Was passiert vom Klick auf „Upload“ bis zum Suchtreffer?**
-`dashboard.js` prüft Datei und Titel und schickt sie an `DocumentController.Upload`. `DocumentService.CreateAsync` validiert, legt die Datei im Object Storage ab, speichert das Dokument und schickt eine Nachricht an die `ocr-queue`. `OcrMessageHandler` lädt die Datei, erkennt den Text und schreibt ihn in Elasticsearch. Ab dann findet ihn `ElasticsearchIndexer.SearchAsync`.
+`dashboard.js` prüft Datei und Titel und schickt sie an `DocumentController.Upload`. `DocumentService.CreateAsync` validiert, legt die Datei im Object Storage ab, speichert das Dokument und schickt eine Nachricht an die `ocr-queue`. `OcrMessageHandler` lädt die Datei, erkennt den Text und schreibt ihn in Elasticsearch. Ab dann findet ihn `ElasticsearchIndexer.SearchAsync`. Danach erstellt der GenAI-Worker die Zusammenfassung und schickt sie über die `summary-queue` zurück. Der REST-Server speichert sie (`SummaryQueueWorker` → `DocumentService.SaveSummaryAsync`).
 
 **2. Warum drei Schichten und drei Objektarten? Was macht der Mapper?**
 Jede Schicht lässt sich ändern, ohne die anderen anzupassen: DTOs sind der Vertrag nach außen, BL-Entitäten (`BusinessEntities/`) tragen die Regeln, DAL-Entitäten (`Model/`) das Tabellenschema. Der Mapper kopiert die Werte dazwischen (`Mapping/EntityMapper.cs`, `Mapping/DtoMapper.cs`). Mapperly erzeugt diesen Code beim Kompilieren.
@@ -15,7 +15,7 @@ Inversion ist das Prinzip: Services hängen von `IDocumentRepository` ab, nicht 
 Die Business-Schicht bleibt frei von EF, Services sind ohne Datenbank testbar, und Abfragen stehen an einer Stelle (`Infrastructure/Repositories`).
 
 **5. Warum RabbitMQ statt direkter Aufrufe? Exchange, Queue, Binding, Ack, Dead Letter?**
-OCR dauert Sekunden, der Upload soll nicht warten. Nachrichten überleben auch einen Ausfall des Workers. Wir verwenden die Default-Exchange: Sie leitet über den Routing-Key direkt an die gleichnamige Queue, ein eigenes Binding ist nicht nötig. Ein *Ack* bestätigt die Verarbeitung erst am Ende (`Infrastructure/Messaging/QueueWorker.cs`). Nicht verarbeitbare Nachrichten landen in `ocr-queue.dead` bzw. `genai-queue.dead` (`QueueTopology.cs`).
+OCR dauert Sekunden, der Upload soll nicht warten. Nachrichten überleben auch einen Ausfall des Workers. Wir verwenden die Default-Exchange: Sie leitet über den Routing-Key direkt an die gleichnamige Queue, ein eigenes Binding ist nicht nötig. Ein *Ack* bestätigt die Verarbeitung erst am Ende (`Infrastructure/Messaging/QueueWorker.cs`). Nicht verarbeitbare Nachrichten landen in `ocr-queue.dead`, `genai-queue.dead` bzw. `summary-queue.dead` (`QueueTopology.cs`).
 
 **6. RabbitMQ oder Kafka?**
 RabbitMQ verteilt Aufgaben und löscht bestätigte Nachrichten. Kafka ist ein Log, das Ereignisse aufbewahrt und mehrfach lesbar macht, gedacht für hohe Datenmengen. Wir verteilen einzelne Aufgaben, dafür reicht RabbitMQ.

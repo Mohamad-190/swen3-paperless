@@ -127,7 +127,6 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
-    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
@@ -198,14 +197,13 @@ services:
       Batch__Cron: ${BATCH_CRON:-0 0 1 * * ?}
       Batch__InputFolder: /data/input
       Batch__ArchiveFolder: /data/archive
-      Batch__FilePattern: ${BATCH_FILE_PATTERN:-access-log-*.xml}
+      Batch__FilePattern: access-log-*.xml
     volumes:
       - ./batch/input:/data/input
       - ./batch/archive:/data/archive
     depends_on:
       db:
         condition: service_healthy
-    restart: unless-stopped
 
   ui:
     build:
@@ -216,7 +214,6 @@ services:
     depends_on:
       webapi:
         condition: service_healthy
-    restart: unless-stopped
 
 volumes:
   pgdata:

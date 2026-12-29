@@ -37,7 +37,7 @@ Built as a university project (SWEN3) over six sprints, from the initial REST AP
                         │                                      │ GenAI Worker  │
                         ▼                                      │ (Google       │
                  ┌──────────────┐                              │  Gemini API)  │
-                 │  PostgreSQL   │◀─────────────────────────────┘ saves summary
+                 │  PostgreSQL   │◀─────────────────────────────┘ summary (via summary-queue and WebApi)
                  │ (metadata)    │
                  └──────────────┘
 
@@ -72,7 +72,7 @@ src/
   DocVault.Core/         Domain model, EF Core, repositories, service agents
                          (messaging, storage, search, GenAI) and their options/exceptions
   DocVault.OcrWorker/    Background service: Ghostscript + Tesseract OCR pipeline
-  DocVault.GenAiWorker/  Background service: fetches OCR text, calls Gemini, stores summary
+  DocVault.GenAiWorker/  Background service: fetches OCR text, calls Gemini, sends the summary to the WebApi
   DocVault.BatchService/ Scheduled import of XML access logs
   DocVault.UI/           Web frontend
 mobile-app/              React Native (Expo) client for the same REST API
@@ -163,7 +163,3 @@ A few decisions worth calling out:
 - **Service agent pattern**: every external system (messaging, storage, search, GenAI) is accessed through an interface in `Core/ServiceAgents`, with a concrete implementation, its own `Options` class, and its own exception type. All exceptions funnel through a single `GlobalExceptionHandler` that maps them to proper HTTP status codes.
 - **Idempotent message handlers**: both the OCR and GenAI handlers check the document's current state before processing, so a redelivered RabbitMQ message (which can happen) never does duplicate work.
 - **No secrets in code**: API keys and credentials are only ever injected via environment variables, never hardcoded or committed.
-
-## Use of AI tools
-
-The smartphone app and the pull requests #45 to #52 were created with AI coding tools (Claude Code).

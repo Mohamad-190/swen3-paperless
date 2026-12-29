@@ -14,8 +14,9 @@ var builder = Host.CreateApplicationBuilder(args);
 // Gleiche RabbitMQ-Konfiguration wie WebApi/OcrWorker, nur eine andere Queue (genai-queue)
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection(RabbitMqOptions.SectionName));
 builder.Services.Configure<GenAiQueueOptions>(builder.Configuration.GetSection(GenAiQueueOptions.SectionName));
+builder.Services.AddSingleton<ISummaryQueuePublisher, RabbitMqSummaryPublisher>();
 
-// Gleiche DB wie die anderen Services, um die Zusammenfassung in DocumentEntity.Summary zu speichern.
+// Gleiche DB wie die anderen Services, nur zum Lesen: gibt es das Dokument noch, hat es schon eine Zusammenfassung?
 builder.Services.AddDbContext<DocVaultDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DocVaultDb")));
 builder.Services.AddScoped<IDocumentRepository, DocumentRepository>();
