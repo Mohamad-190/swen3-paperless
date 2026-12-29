@@ -141,23 +141,4 @@ public class RepositoryTests
         Assert.False(await Tags().ExistsAsync("Miete"));
         await Assert.ThrowsAsync<TagNotFoundException>(() => Tags().DeleteAsync(tag.Id));
     }
-
-    [Fact]
-    public async Task AccessStatistic_ImportedTwice_UpdatesInsteadOfDuplicating()
-    {
-        var documentId = Guid.NewGuid();
-        AccessStatistic Statistic(int count) => new()
-        {
-            Id = Guid.NewGuid(),
-            DocumentId = documentId,
-            AccessDate = new DateOnly(2026, 12, 28),
-            Source = "portal",
-            AccessCount = count
-        };
-
-        await new AccessStatisticRepository(Context()).UpsertAsync([Statistic(12)]);
-        await new AccessStatisticRepository(Context()).UpsertAsync([Statistic(20)]);
-
-        Assert.Equal(20, Assert.Single(Context().AccessStatistics).AccessCount);
-    }
 }

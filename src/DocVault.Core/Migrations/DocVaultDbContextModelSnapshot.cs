@@ -22,34 +22,6 @@ namespace DocVault.Core.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("DocVault.Core.Model.AccessStatisticEntity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("AccessCount")
-                        .HasColumnType("integer");
-
-                    b.Property<DateOnly>("AccessDate")
-                        .HasColumnType("date");
-
-                    b.Property<Guid>("DocumentId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Source")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("DocumentId", "AccessDate", "Source")
-                        .IsUnique();
-
-                    b.ToTable("AccessStatistics");
-                });
-
             modelBuilder.Entity("DocVault.Core.Model.DocumentEntity", b =>
                 {
                     b.Property<Guid>("Id")
