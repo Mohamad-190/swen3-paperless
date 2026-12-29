@@ -141,7 +141,3 @@ A few decisions worth calling out:
 - **Service agent pattern**: every external system (messaging, storage, search, GenAI) is accessed through an interface in `Core/ServiceAgents`, with a concrete implementation, its own `Options` class, and its own exception type. All exceptions funnel through a single `GlobalExceptionHandler` that maps them to proper HTTP status codes.
 - **Idempotent message handlers**: both the OCR and GenAI handlers check the document's current state before processing, so a redelivered RabbitMQ message (which can happen) never does duplicate work.
 - **No secrets in code**: API keys and credentials are only ever injected via environment variables, never hardcoded or committed.
-
-## Use of AI tools
-
-The smartphone app and the pull requests #45 to #52, #54 and #56 were created with AI coding tools.
