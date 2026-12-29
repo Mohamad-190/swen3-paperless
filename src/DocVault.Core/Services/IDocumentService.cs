@@ -18,5 +18,8 @@ public interface IDocumentService
 
     Task<DocumentDto> UpdateAsync(Guid id, UpdateDocumentDto dto, CancellationToken ct = default);
 
+    // Speichert die vom GenAiWorker erzeugte Zusammenfassung.
+    Task SaveSummaryAsync(Guid id, string summary, CancellationToken ct = default);
+
     Task DeleteAsync(Guid id, CancellationToken ct = default);
 }

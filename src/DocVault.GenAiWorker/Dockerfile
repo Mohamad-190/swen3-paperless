@@ -12,4 +12,5 @@ RUN dotnet publish src/DocVault.GenAiWorker/DocVault.GenAiWorker.csproj -c Relea
 FROM mcr.microsoft.com/dotnet/runtime:10.0
 WORKDIR /app
 COPY --from=build /app/publish .
+USER $APP_UID
 ENTRYPOINT ["dotnet", "DocVault.GenAiWorker.dll"]

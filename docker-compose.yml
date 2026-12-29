@@ -17,12 +17,16 @@ services:
 
   rabbitmq:
     image: rabbitmq:3-management
+    # Fester Name: RabbitMQ legt die Daten im Volume unter dem Hostnamen ab.
+    hostname: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-docvault}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-docvault}
     ports:
       - "5672:5672"
       - "15672:15672"
+    volumes:
+      - rabbitmqdata:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -57,7 +61,7 @@ services:
   # Einmaliger Init-Container: legt den Bucket "documents" an, falls er noch nicht existiert,
   # und beendet sich danach (kein auto-create ueber Env-Variable bei RustFS dokumentiert).
   rustfs-init:
-    image: amazon/aws-cli
+    image: amazon/aws-cli:2.44.8
     entrypoint: ["/bin/sh", "-c"]
     command:
       - "aws --endpoint-url http://rustfs:9000 s3api create-bucket --bucket documents || true"
@@ -88,6 +92,16 @@ services:
       retries: 20
       start_period: 20s
 
+  kibana:
+    image: kibana:8.19.25
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
   webapi:
     build:
       context: .
@@ -107,6 +121,12 @@ services:
     ports:
       - "8080:8080"
       - "8081:8080"
+    healthcheck:
+      # Das aspnet-Image enthaelt kein curl. Der Port ist erst offen, wenn die Migrationen durch sind.
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/8080"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     depends_on:
       db:
         condition: service_healthy
@@ -173,9 +193,11 @@ services:
     ports:
       - "80:80"
     depends_on:
-      - webapi
+      webapi:
+        condition: service_healthy
 
 volumes:
   pgdata:
+  rabbitmqdata:
   rustfsdata:
   esdata:

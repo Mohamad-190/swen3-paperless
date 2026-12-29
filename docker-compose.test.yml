@@ -1,0 +1,5 @@
+# Zusatz fuer den Integrationstest (siehe README): ersetzt Gemini durch einen Fake.
+services:
+  genai-worker:
+    environment:
+      GenAi__UseFake: "true"

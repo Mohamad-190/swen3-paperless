@@ -1,14 +1,18 @@
 using DocVault.Core.Exceptions;
 using DocVault.Core.Model;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace DocVault.Core.Infrastructure;
 
 public class DocVaultDbContext : DbContext
 {
-    public DocVaultDbContext(DbContextOptions<DocVaultDbContext> options) : base(options)
+    private readonly ILogger<DocVaultDbContext> _logger;
+
+    public DocVaultDbContext(DbContextOptions<DocVaultDbContext> options, ILogger<DocVaultDbContext> logger) : base(options)
     {
+        _logger = logger;
     }
 
     public DbSet<DocumentEntity> Documents => Set<DocumentEntity>();
@@ -77,13 +81,13 @@ public class DocVaultDbContext : DbContext
         {
             return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         }
-        catch (DbUpdateException ex)
+        // Ist die DB nicht erreichbar, verpackt EF den eigentlichen Fehler in eine InvalidOperationException.
+        catch (Exception ex) when (IsDatabaseError(ex) || IsDatabaseError(ex.InnerException))
         {
+            _logger.LogError(ex, "Saving changes to the database failed");
             throw new DataAccessException("Saving changes to the database failed.", ex);
         }
-        catch (NpgsqlException ex)
-        {
-            throw new DataAccessException("The database is not reachable.", ex);
-        }
     }
+
+    private static bool IsDatabaseError(Exception? ex) => ex is DbUpdateException or NpgsqlException;
 }

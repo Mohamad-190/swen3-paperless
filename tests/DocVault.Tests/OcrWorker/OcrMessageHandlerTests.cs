@@ -1,4 +1,4 @@
-using System.Text;
+using DocVault.Core.BusinessEntities;
 using DocVault.Core.Exceptions;
 using DocVault.Core.Infrastructure.Repositories;
 using DocVault.Core.Model;
@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using System.Text;
 
 namespace DocVault.Tests.OcrWorker;
 
@@ -23,7 +24,7 @@ public class OcrMessageHandlerTests
     private readonly OcrMessageHandler _handler;
 
     private readonly Guid _documentId = Guid.NewGuid();
-    private readonly DocumentEntity _document;
+    private readonly Document _document;
 
     public OcrMessageHandlerTests()
     {
@@ -36,7 +37,7 @@ public class OcrMessageHandlerTests
 
         _handler = new OcrMessageHandler(_storage, _ocrEngine, _searchIndexer, _genAiQueuePublisher, scopeFactory, _logger);
 
-        _document = new DocumentEntity
+        _document = new Document
         {
             Id = _documentId,
             Title = "Hello",
@@ -122,7 +123,7 @@ public class OcrMessageHandlerTests
     [Fact]
     public async Task HandleAsync_DocumentNoLongerExists_ReturnsFalse()
     {
-        _repository.GetByIdAsync(_documentId, Arg.Any<CancellationToken>()).Returns((DocumentEntity?)null);
+        _repository.GetByIdAsync(_documentId, Arg.Any<CancellationToken>()).Returns((Document?)null);
 
         var processed = await _handler.HandleAsync(ValidMessage());
 
@@ -167,14 +168,13 @@ public class OcrMessageHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_StorageFails_ReturnsFalseAndMarksFailed()
+    public async Task HandleAsync_StorageFails_ThrowsForRetryAndMarksFailed()
     {
         _storage.DownloadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new StorageException("down", new Exception()));
 
-        var processed = await _handler.HandleAsync(ValidMessage());
+        await Assert.ThrowsAsync<StorageException>(() => _handler.HandleAsync(ValidMessage()));
 
-        Assert.False(processed);
         Assert.Equal(DocumentStatus.Failed, _document.Status);
         await _searchIndexer.DidNotReceiveWithAnyArgs().IndexAsync(default!, default);
         Assert.Contains(_logger.Entries, e => e.Level == LogLevel.Error);
@@ -194,14 +194,13 @@ public class OcrMessageHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_IndexingFails_ReturnsFalseAndMarksFailed()
+    public async Task HandleAsync_IndexingFails_ThrowsForRetryAndMarksFailed()
     {
         _searchIndexer.IndexAsync(Arg.Any<DocumentSearchEntry>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new SearchException("es down"));
 
-        var processed = await _handler.HandleAsync(ValidMessage());
+        await Assert.ThrowsAsync<SearchException>(() => _handler.HandleAsync(ValidMessage()));
 
-        Assert.False(processed);
         Assert.Equal(DocumentStatus.Failed, _document.Status);
     }
 

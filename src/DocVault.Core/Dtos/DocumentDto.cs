@@ -23,4 +23,6 @@ public class DocumentDto
     public DateTime? UpdatedAt { get; set; }
 
     public Guid? FolderId { get; set; }
+
+    public IReadOnlyList<DocumentTagDto> Tags { get; set; } = [];
 }

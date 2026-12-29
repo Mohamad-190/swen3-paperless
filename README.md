@@ -2,7 +2,7 @@
 
 DocVault is a self-hosted document management system: upload scanned documents or PDFs, and the system automatically extracts their text (OCR), generates an AI summary, and makes them fully searchable — all through an event-driven, microservice-style backend.
 
-Built as a university project (SWEN3) over five sprints, from the initial REST API and database design up to OCR processing, full-text search, and an AI summarization pipeline, plus a React Native companion app.
+Built as a university project (SWEN3) over six sprints, from the initial REST API and database design up to OCR processing, full-text search, and an AI summarization pipeline, plus a React Native companion app.
 
 ## Features
 
@@ -37,7 +37,7 @@ Built as a university project (SWEN3) over five sprints, from the initial REST A
                         │                                      │ GenAI Worker  │
                         ▼                                      │ (Google       │
                  ┌──────────────┐                              │  Gemini API)  │
-                 │  PostgreSQL   │◀─────────────────────────────┘ saves summary
+                 │  PostgreSQL   │◀─────────────────────────────┘ summary (via summary-queue and WebApi)
                  │ (metadata)    │
                  └──────────────┘
 
@@ -45,6 +45,8 @@ Built as a university project (SWEN3) over five sprints, from the initial REST A
 ```
 
 Each processing step runs as its own worker, decoupled via RabbitMQ queues. This means a slow AI response or a transient OCR failure never blocks the upload request itself — the document is immediately usable, and status/summary fields update once each background step completes.
+
+Diagrams, design decisions and the test strategy are described in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md) (German).
 
 ## Tech stack
 
@@ -54,7 +56,7 @@ Each processing step runs as its own worker, decoupled via RabbitMQ queues. This
 | Database | PostgreSQL |
 | Object storage | RustFS (S3-compatible) |
 | Messaging | RabbitMQ |
-| Search | Elasticsearch |
+| Search | Elasticsearch, Kibana |
 | OCR | Ghostscript + Tesseract |
 | AI summarization | Google Gemini API |
 | Web frontend | HTML/CSS/vanilla JS |
@@ -70,7 +72,7 @@ src/
   DocVault.Core/         Domain model, EF Core, repositories, service agents
                          (messaging, storage, search, GenAI) and their options/exceptions
   DocVault.OcrWorker/    Background service: Ghostscript + Tesseract OCR pipeline
-  DocVault.GenAiWorker/  Background service: fetches OCR text, calls Gemini, stores summary
+  DocVault.GenAiWorker/  Background service: fetches OCR text, calls Gemini, sends the summary to the WebApi
   DocVault.UI/           Web frontend
 mobile-app/              React Native (Expo) client for the same REST API
 tests/DocVault.Tests/    Unit tests + end-to-end integration tests
@@ -106,11 +108,31 @@ Scan the QR code with the Expo Go app on your phone. Since the phone is a separa
 
 ### Running the tests
 
+Unit tests (requires the .NET 10 SDK, no Docker):
+
 ```
-dotnet test tests/DocVault.Tests/DocVault.Tests.csproj
+dotnet test tests/DocVault.Tests --filter "Category!=Integration"
 ```
 
-The integration tests require the Docker stack to be running (`docker compose up -d`), since they exercise the full upload → OCR → summary → search flow against the real services rather than mocks.
+#### HOWTO: integration test
+
+The integration test covers the full user story (upload → OCR → summary → search) against the running services. Only Gemini is replaced by a fake (`docker-compose.test.yml`), so no API key is needed.
+
+Requirements: Docker Desktop and the .NET 10 SDK.
+
+1. Start the stack with the fake and wait until all containers are running:
+   ```
+   docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
+   ```
+2. Run the test:
+   ```
+   dotnet test tests/DocVault.Tests --filter "Category=Integration"
+   ```
+   Expected result: `Passed! - Failed: 0, Passed: 1`
+3. Switch back to Gemini:
+   ```
+   docker compose up -d
+   ```
 
 ## Design notes
 

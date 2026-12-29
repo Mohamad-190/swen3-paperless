@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace DocVault.GenAiWorker;
 
 // Ablauf pro Nachricht: erkannten Text aus Elasticsearch holen -> Gemini um eine
-// Zusammenfassung bitten -> in Postgres (DocumentEntity.Summary) speichern.
+// Zusammenfassung bitten -> Ergebnis an die WebApi schicken, die es in Postgres speichert.
 public sealed class GenAiMessageHandler : IGenAiMessageHandler
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -15,17 +15,20 @@ public sealed class GenAiMessageHandler : IGenAiMessageHandler
 
     private readonly ISearchIndexer _searchIndexer;
     private readonly IGenAiSummarizer _summarizer;
+    private readonly ISummaryQueuePublisher _summaryPublisher;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<GenAiMessageHandler> _logger;
 
     public GenAiMessageHandler(
         ISearchIndexer searchIndexer,
         IGenAiSummarizer summarizer,
+        ISummaryQueuePublisher summaryPublisher,
         IServiceScopeFactory scopeFactory,
         ILogger<GenAiMessageHandler> logger)
     {
         _searchIndexer = searchIndexer;
         _summarizer = summarizer;
+        _summaryPublisher = summaryPublisher;
         _scopeFactory = scopeFactory;
         _logger = logger;
     }
@@ -41,7 +44,7 @@ public sealed class GenAiMessageHandler : IGenAiMessageHandler
         using var scope = _scopeFactory.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IDocumentRepository>();
 
-//Dokument in Postgres nachschauen
+        //Dokument in Postgres nachschauen
         var document = await repository.GetByIdAsync(message.DocumentId, ct);
         if (document is null)
         {
@@ -56,7 +59,7 @@ public sealed class GenAiMessageHandler : IGenAiMessageHandler
         }
 
 
-//Den OCR-Text aus Elasticsearch holen.
+        //Den OCR-Text aus Elasticsearch holen.
         try
         {
             var content = await _searchIndexer.GetContentAsync(message.DocumentId, ct);
@@ -68,23 +71,21 @@ public sealed class GenAiMessageHandler : IGenAiMessageHandler
 
             var summary = await _summarizer.SummarizeAsync(content, ct);
 
-            document.Summary = summary;
-            document.UpdatedAt = DateTime.UtcNow;
-            await repository.UpdateAsync(document, ct);
+            await _summaryPublisher.PublishSummaryCreatedAsync(new SummaryCreatedMessage(message.DocumentId, summary), ct);
 
             _logger.LogInformation("Generated summary for document {DocumentId}: {Preview}",
                 message.DocumentId, Preview(summary));
 
             return true;
         }
-        catch (Exception ex) when (ex is SearchException or GenAiException)
+        catch (GenAiException ex)
         {
             _logger.LogError(ex, "Generating summary for document {DocumentId} failed", message.DocumentId);
             return false;
         }
     }
 
-//macht aus Bytes ein Objekt
+    //macht aus Bytes ein Objekt
     private GenAiSummaryRequestedMessage? Parse(ReadOnlyMemory<byte> body)
     {
         GenAiSummaryRequestedMessage? message;

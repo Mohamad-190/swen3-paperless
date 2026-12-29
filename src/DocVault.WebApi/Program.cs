@@ -1,3 +1,4 @@
+using DocVault.Core.BusinessEntities;
 using DocVault.Core.Infrastructure;
 using DocVault.Core.Infrastructure.Messaging;
 using DocVault.Core.Infrastructure.Repositories;
@@ -5,8 +6,11 @@ using DocVault.Core.Infrastructure.Search;
 using DocVault.Core.Infrastructure.Storage;
 using DocVault.Core.ServiceAgents;
 using DocVault.Core.Services;
+using DocVault.Core.Validation;
 using DocVault.WebApi.ExceptionHandling;
+using DocVault.WebApi.Messaging;
 using System.Text.Json.Serialization;
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,9 +31,18 @@ builder.Services.AddScoped<IFolderService, FolderService>();
 builder.Services.AddScoped<ITagRepository, TagRepository>();
 builder.Services.AddScoped<ITagService, TagService>();
 
+// Validatoren der BL-Entitaeten (zustandslos)
+builder.Services.AddSingleton<IValidator<Document>, DocumentValidator>();
+builder.Services.AddSingleton<IValidator<Folder>, FolderValidator>();
+builder.Services.AddSingleton<IValidator<Tag>, TagValidator>();
+
 // RabbitMQ: Singleton, damit die Verbindung zum Broker wiederverwendet wird
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection(RabbitMqOptions.SectionName));
 builder.Services.AddSingleton<IDocumentQueuePublisher, RabbitMqDocumentPublisher>();
+
+// Fertige Zusammenfassungen vom GenAiWorker empfangen und speichern
+builder.Services.Configure<GenAiQueueOptions>(builder.Configuration.GetSection(GenAiQueueOptions.SectionName));
+builder.Services.AddHostedService<SummaryQueueWorker>();
 
 // RustFS/S3: Singleton, der AmazonS3Client ist fuer Mehrfachverwendung ausgelegt
 builder.Services.Configure<S3StorageOptions>(builder.Configuration.GetSection(S3StorageOptions.SectionName));
