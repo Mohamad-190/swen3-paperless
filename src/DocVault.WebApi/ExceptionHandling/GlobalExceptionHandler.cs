@@ -44,6 +44,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
     {
         NotFoundException => (StatusCodes.Status404NotFound, "Not found", exception.Message),
         BusinessValidationException => (StatusCodes.Status400BadRequest, "Invalid request", exception.Message),
+        ConflictException => (StatusCodes.Status409Conflict, "Conflict", exception.Message),
         MessagingException => (StatusCodes.Status503ServiceUnavailable, "Service unavailable",
             "The document was saved but could not be queued for processing. Please try again later."),
         StorageException => (StatusCodes.Status503ServiceUnavailable, "Service unavailable",

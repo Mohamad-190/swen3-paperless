@@ -121,7 +121,7 @@ namespace DocVault.Core.Migrations
                     b.ToTable("Tags");
                 });
 
-            modelBuilder.Entity("DocumentEntityTagEntity", b =>
+            modelBuilder.Entity("DocumentTags", b =>
                 {
                     b.Property<Guid>("DocumentsId")
                         .HasColumnType("uuid");
@@ -133,7 +133,7 @@ namespace DocVault.Core.Migrations
 
                     b.HasIndex("TagsId");
 
-                    b.ToTable("DocumentTags", (string)null);
+                    b.ToTable("DocumentTags");
                 });
 
             modelBuilder.Entity("DocVault.Core.Model.DocumentEntity", b =>
@@ -146,18 +146,18 @@ namespace DocVault.Core.Migrations
                     b.Navigation("Folder");
                 });
 
-            modelBuilder.Entity("DocumentEntityTagEntity", b =>
+            modelBuilder.Entity("DocumentTags", b =>
                 {
                     b.HasOne("DocVault.Core.Model.DocumentEntity", null)
                         .WithMany()
                         .HasForeignKey("DocumentsId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("DocVault.Core.Model.TagEntity", null)
                         .WithMany()
                         .HasForeignKey("TagsId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

@@ -19,7 +19,16 @@ public class DocumentService : IDocumentService
         "image/jpeg"
     };
 
+    // Dateisignaturen: der Content-Type kommt vom Client und kann falsch sein.
+    private static readonly Dictionary<string, byte[]> FileSignatures = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["application/pdf"] = "%PDF-"u8.ToArray(),
+        ["image/png"] = [0x89, 0x50, 0x4E, 0x47],
+        ["image/jpeg"] = [0xFF, 0xD8, 0xFF]
+    };
+
     private readonly IDocumentRepository _repository;
+    private readonly IFolderRepository _folderRepository;
     private readonly IDocumentQueuePublisher _queuePublisher;
     private readonly IDocumentStorage _storage;
     private readonly ISearchIndexer _searchIndexer;
@@ -27,12 +36,14 @@ public class DocumentService : IDocumentService
 
     public DocumentService(
         IDocumentRepository repository,
+        IFolderRepository folderRepository,
         IDocumentQueuePublisher queuePublisher,
         IDocumentStorage storage,
         ISearchIndexer searchIndexer,
         ILogger<DocumentService> logger)
     {
         _repository = repository;
+        _folderRepository = folderRepository;
         _queuePublisher = queuePublisher;
         _storage = storage;
         _searchIndexer = searchIndexer;
@@ -95,6 +106,9 @@ public class DocumentService : IDocumentService
             throw new InvalidDocumentException(
                 $"File type '{command.ContentType}' is not allowed. Allowed types: {string.Join(", ", AllowedContentTypes)}.");
 
+        await ValidateContentAsync(command, ct);
+        await EnsureFolderExistsAsync(command.FolderId, ct);
+
         var objectKey = Guid.NewGuid().ToString();
 
         // Erst die Datei wirklich in RustFS ablegen - schlaegt das fehl, wird gar nichts
@@ -143,18 +157,26 @@ public class DocumentService : IDocumentService
         ValidateTitle(dto.Title);
 
         var document = await GetExistingAsync(id, ct);
+        await EnsureFolderExistsAsync(dto.FolderId, ct);
 
         document.Title = dto.Title.Trim();
         document.FolderId = dto.FolderId;
         document.UpdatedAt = DateTime.UtcNow;
 
         await _repository.UpdateAsync(document, ct);
+        await _searchIndexer.UpdateTitleAsync(id, document.Title, ct);
         return ToDto(document);
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
         var document = await GetExistingAsync(id, ct);
+
+        // DB zuletzt: schlaegt vorher etwas fehl, bleibt das Dokument sichtbar und das
+        // Loeschen kann wiederholt werden, statt verwaiste Dateien zu hinterlassen.
+        await _searchIndexer.DeleteAsync(id, ct);
+        if (document.ObjectKey is not null)
+            await _storage.DeleteAsync(document.ObjectKey, ct);
         await _repository.DeleteAsync(document, ct);
         _logger.LogInformation("Document {DocumentId} deleted", id);
     }
@@ -168,6 +190,23 @@ public class DocumentService : IDocumentService
             throw new DocumentNotFoundException(id);
         }
         return document;
+    }
+
+    private async Task EnsureFolderExistsAsync(Guid? folderId, CancellationToken ct)
+    {
+        if (folderId is { } id && await _folderRepository.GetByIdAsync(id, ct) is null)
+            throw new FolderNotFoundException(id);
+    }
+
+    private static async Task ValidateContentAsync(CreateDocumentCommand command, CancellationToken ct)
+    {
+        var signature = FileSignatures[command.ContentType];
+        var header = new byte[signature.Length];
+        await command.Content.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, ct);
+        command.Content.Position = 0;
+
+        if (!header.AsSpan().SequenceEqual(signature))
+            throw new InvalidDocumentException("File content does not match the file type.");
     }
 
     private static void ValidateTitle(string? title)

@@ -11,4 +11,10 @@ public interface ISearchIndexer
 
     // Liefert den OCR-Text eines Dokuments oder null, wenn es (noch) nicht im Index ist.
     Task<string?> GetContentAsync(Guid documentId, CancellationToken ct = default);
+
+    // Aendert nur den Titel im Index. Tut nichts, wenn das Dokument (noch) nicht indexiert ist.
+    Task UpdateTitleAsync(Guid documentId, string title, CancellationToken ct = default);
+
+    // Entfernt das Dokument aus dem Index. Tut nichts, wenn es dort nicht existiert.
+    Task DeleteAsync(Guid documentId, CancellationToken ct = default);
 }

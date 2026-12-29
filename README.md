@@ -81,7 +81,7 @@ docker-compose.yml       Full stack orchestration
 
 Requirements: Docker Desktop.
 
-1. Copy the environment template and fill in your own values:
+1. Optional: copy the environment template and fill in your own values (without `.env`, defaults are used):
    ```
    cp .env.example .env
    ```
@@ -92,7 +92,7 @@ Requirements: Docker Desktop.
    docker compose up -d
    ```
 
-3. Open the web UI at `http://localhost` and the API directly at `http://localhost:8081`.
+3. Open the web UI at `http://localhost` and the API directly at `http://localhost:8080` or `http://localhost:8081`.
 
 ### Running the mobile app
 

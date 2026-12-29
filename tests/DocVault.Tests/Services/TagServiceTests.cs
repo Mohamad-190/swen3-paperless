@@ -45,6 +45,17 @@ public class TagServiceTests
     }
 
     [Fact]
+    public async Task CreateAsync_NameAlreadyExists_ThrowsConflict()
+    {
+        _repository.ExistsAsync("Invoice", Arg.Any<CancellationToken>()).Returns(true);
+
+        await Assert.ThrowsAsync<DuplicateTagException>(
+            () => _service.CreateAsync(new CreateTagDto { Name = " Invoice " }));
+
+        await _repository.DidNotReceive().AddAsync(Arg.Any<TagEntity>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task DeleteAsync_UnknownTag_ThrowsNotFound()
     {
         var tagId = Guid.NewGuid();

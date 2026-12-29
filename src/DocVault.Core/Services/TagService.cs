@@ -31,10 +31,14 @@ public class TagService : ITagService
     {
         ValidateName(dto.Name);
 
+        var name = dto.Name.Trim();
+        if (await _repository.ExistsAsync(name, ct))
+            throw new DuplicateTagException(name);
+
         var tag = new TagEntity
         {
             Id = Guid.NewGuid(),
-            Name = dto.Name.Trim(),
+            Name = name,
             Color = dto.Color
         };
 

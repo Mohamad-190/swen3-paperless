@@ -58,9 +58,14 @@ public class DocVaultDbContext : DbContext
             entity.Property(t => t.Color).HasMaxLength(20);
             entity.HasIndex(t => t.Name).IsUnique();
 
+            // Cascade nur fuer die Zuordnung: wird ein Dokument oder Tag geloescht, verschwinden
+            // die Eintraege in DocumentTags mit, Dokument bzw. Tag der Gegenseite bleiben erhalten.
             entity.HasMany(t => t.Documents)
                 .WithMany(d => d.Tags)
-                .UsingEntity(j => j.ToTable("DocumentTags"));
+                .UsingEntity(
+                    "DocumentTags",
+                    r => r.HasOne(typeof(DocumentEntity)).WithMany().HasForeignKey("DocumentsId").OnDelete(DeleteBehavior.Cascade),
+                    l => l.HasOne(typeof(TagEntity)).WithMany().HasForeignKey("TagsId").OnDelete(DeleteBehavior.Cascade));
         });
     }
 

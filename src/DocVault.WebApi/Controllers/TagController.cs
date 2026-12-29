@@ -26,6 +26,7 @@ public class TagController : ControllerBase
     [HttpPost]
     [ProducesResponseType(typeof(TagDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<TagDto>> Create(CreateTagDto dto, CancellationToken ct)
     {
         var created = await _tagService.CreateAsync(dto, ct);
