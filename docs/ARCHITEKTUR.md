@@ -16,14 +16,15 @@ flowchart LR
     OCR --> DB
     OCR -->|genai-queue| AI["genai-worker"]
     AI --> ES
-    AI --> DB
+    AI -->|summary-queue| API
+    AI -->|liest| DB
     AI --> Gemini["Google Gemini"]
     Files["XML-Zugriffslogs"] --> Batch["batch"]
     Batch --> DB
     Kibana["kibana :5601"] --> ES
 ```
 
-Beide Queues laufen über RabbitMQ.
+Alle drei Queues laufen über RabbitMQ.
 
 ## Schichten
 
@@ -77,7 +78,9 @@ sequenceDiagram
     MQ->>AI: Nachricht
     AI->>ES: Text laden
     AI->>G: zusammenfassen
-    AI->>DB: Summary speichern
+    AI->>MQ: summary-queue
+    MQ->>API: Zusammenfassung
+    API->>DB: Summary speichern
 ```
 
 ## ER-Modell

@@ -34,7 +34,6 @@ const el = {
     tagList: document.getElementById("tagList"),
     tagForm: document.getElementById("tagForm"),
     tagName: document.getElementById("tagName"),
-    tagOptions: document.getElementById("tagOptions"),
     tagButton: document.getElementById("tagButton"),
     tagMessage: document.getElementById("tagMessage"),
     editForm: document.getElementById("editForm"),
@@ -133,13 +132,6 @@ function renderTags(documentTags) {
             </button>
         </li>
     `).join("") || '<li class="muted">Keine Tags</li>';
-
-    el.tagOptions.innerHTML = "";
-    for (const tag of tags) {
-        const option = document.createElement("option");
-        option.value = tag.name;
-        el.tagOptions.appendChild(option);
-    }
 }
 
 function renderFolderOptions(currentFolderId) {

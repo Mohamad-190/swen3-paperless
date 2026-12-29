@@ -33,6 +33,3 @@ jobs:
         run: curl --retry 30 --retry-delay 2 --retry-all-errors -fsS http://localhost:8080/documents
       - name: Integrationstest
         run: dotnet test --filter "Category=Integration"
-      - name: Container-Logs bei Fehler
-        if: failure()
-        run: docker compose logs

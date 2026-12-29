@@ -37,7 +37,7 @@ Built as a university project (SWEN3) over six sprints, from the initial REST AP
                         │                                      │ GenAI Worker  │
                         ▼                                      │ (Google       │
                  ┌──────────────┐                              │  Gemini API)  │
-                 │  PostgreSQL   │◀─────────────────────────────┘ saves summary
+                 │  PostgreSQL   │◀─────────────────────────────┘ summary (via summary-queue and WebApi)
                  │ (metadata)    │
                  └──────────────┘
 
@@ -72,7 +72,7 @@ src/
   DocVault.Core/         Domain model, EF Core, repositories, service agents
                          (messaging, storage, search, GenAI) and their options/exceptions
   DocVault.OcrWorker/    Background service: Ghostscript + Tesseract OCR pipeline
-  DocVault.GenAiWorker/  Background service: fetches OCR text, calls Gemini, stores summary
+  DocVault.GenAiWorker/  Background service: fetches OCR text, calls Gemini, sends the summary to the WebApi
   DocVault.BatchService/ Scheduled import of XML access logs
   DocVault.UI/           Web frontend
 mobile-app/              React Native (Expo) client for the same REST API
@@ -166,4 +166,4 @@ A few decisions worth calling out:
 
 ## Use of AI tools
 
-The smartphone app and the pull requests #45 to #52 were created with AI coding tools (Claude Code).
+The smartphone app and the pull requests #45 to #52 and #54 were created with AI coding tools (Claude Code).

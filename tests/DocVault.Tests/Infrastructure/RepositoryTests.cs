@@ -5,6 +5,7 @@ using DocVault.Core.Infrastructure.Repositories;
 using DocVault.Core.Model;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace DocVault.Tests.Infrastructure;
 
@@ -15,7 +16,8 @@ public class RepositoryTests
     private readonly InMemoryDatabaseRoot _root = new();
 
     private DocVaultDbContext Context() => new(
-        new DbContextOptionsBuilder<DocVaultDbContext>().UseInMemoryDatabase("docvault", _root).Options);
+        new DbContextOptionsBuilder<DocVaultDbContext>().UseInMemoryDatabase("docvault", _root).Options,
+        NullLogger<DocVaultDbContext>.Instance);
 
     private DocumentRepository Documents() => new(Context());
     private FolderRepository Folders() => new(Context());

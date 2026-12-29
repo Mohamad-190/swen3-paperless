@@ -148,6 +148,17 @@ public class DocumentService : IDocumentService
         return document.ToDto();
     }
 
+    public async Task SaveSummaryAsync(Guid id, string summary, CancellationToken ct = default)
+    {
+        var document = await GetExistingAsync(id, ct);
+
+        document.Summary = summary;
+        document.UpdatedAt = DateTime.UtcNow;
+
+        await _repository.UpdateAsync(document, ct);
+        _logger.LogInformation("Summary of document {DocumentId} saved", id);
+    }
+
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
         var document = await GetExistingAsync(id, ct);

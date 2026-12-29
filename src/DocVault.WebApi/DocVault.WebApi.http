@@ -1,6 +1,86 @@
-@DocVault.WebApi_HostAddress = http://localhost:5241
+# Testaufrufe fuer alle Endpunkte. Die IDs aus den Antworten hier eintragen.
+@host = http://localhost:8080
+@documentId = 00000000-0000-0000-0000-000000000000
+@folderId = 00000000-0000-0000-0000-000000000000
+@tagId = 00000000-0000-0000-0000-000000000000
 
-GET {{DocVault.WebApi_HostAddress}}/weatherforecast/
-Accept: application/json
+### Dokument hochladen
+POST {{host}}/documents
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="Title"
+
+Hello World
+--boundary
+Content-Disposition: form-data; name="File"; filename="sample.pdf"
+Content-Type: application/pdf
+
+< ../../tests/DocVault.Tests/Integration/TestAssets/sample.pdf
+--boundary--
 
 ###
+GET {{host}}/documents
+
+###
+GET {{host}}/documents/{{documentId}}
+
+###
+GET {{host}}/documents/{{documentId}}/content
+
+###
+GET {{host}}/documents/search?q=Integration
+
+###
+PUT {{host}}/documents/{{documentId}}
+Content-Type: application/json
+
+{ "title": "Neuer Titel" }
+
+###
+GET {{host}}/folders
+
+###
+POST {{host}}/folders
+Content-Type: application/json
+
+{ "name": "Rechnungen", "description": "Alle Rechnungen" }
+
+###
+GET {{host}}/folders/{{folderId}}
+
+###
+PUT {{host}}/folders/{{folderId}}
+Content-Type: application/json
+
+{ "name": "Rechnungen 2026" }
+
+###
+GET {{host}}/folders/{{folderId}}/documents
+
+###
+PUT {{host}}/folders/{{folderId}}/documents/{{documentId}}
+
+###
+GET {{host}}/tags
+
+###
+POST {{host}}/tags
+Content-Type: application/json
+
+{ "name": "Wichtig" }
+
+###
+PUT {{host}}/documents/{{documentId}}/tags/{{tagId}}
+
+###
+DELETE {{host}}/documents/{{documentId}}/tags/{{tagId}}
+
+###
+DELETE {{host}}/tags/{{tagId}}
+
+###
+DELETE {{host}}/documents/{{documentId}}
+
+###
+DELETE {{host}}/folders/{{folderId}}

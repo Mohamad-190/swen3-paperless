@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace DocVault.GenAiWorker;
 
 // Ablauf pro Nachricht: erkannten Text aus Elasticsearch holen -> Gemini um eine
-// Zusammenfassung bitten -> in Postgres (DocumentEntity.Summary) speichern.
+// Zusammenfassung bitten -> Ergebnis an die WebApi schicken, die es in Postgres speichert.
 public sealed class GenAiMessageHandler : IGenAiMessageHandler
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -15,17 +15,20 @@ public sealed class GenAiMessageHandler : IGenAiMessageHandler
 
     private readonly ISearchIndexer _searchIndexer;
     private readonly IGenAiSummarizer _summarizer;
+    private readonly ISummaryQueuePublisher _summaryPublisher;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<GenAiMessageHandler> _logger;
 
     public GenAiMessageHandler(
         ISearchIndexer searchIndexer,
         IGenAiSummarizer summarizer,
+        ISummaryQueuePublisher summaryPublisher,
         IServiceScopeFactory scopeFactory,
         ILogger<GenAiMessageHandler> logger)
     {
         _searchIndexer = searchIndexer;
         _summarizer = summarizer;
+        _summaryPublisher = summaryPublisher;
         _scopeFactory = scopeFactory;
         _logger = logger;
     }
@@ -68,9 +71,7 @@ public sealed class GenAiMessageHandler : IGenAiMessageHandler
 
             var summary = await _summarizer.SummarizeAsync(content, ct);
 
-            document.Summary = summary;
-            document.UpdatedAt = DateTime.UtcNow;
-            await repository.UpdateAsync(document, ct);
+            await _summaryPublisher.PublishSummaryCreatedAsync(new SummaryCreatedMessage(message.DocumentId, summary), ct);
 
             _logger.LogInformation("Generated summary for document {DocumentId}: {Preview}",
                 message.DocumentId, Preview(summary));
