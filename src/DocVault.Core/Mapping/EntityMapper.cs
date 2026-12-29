@@ -27,8 +27,6 @@ public static partial class EntityMapper
     [MapperIgnoreTarget(nameof(TagEntity.Documents))]
     public static partial TagEntity ToEntity(this Tag tag);
 
-    public static partial AccessStatisticEntity ToEntity(this AccessStatistic statistic);
-
     [MapperIgnoreTarget(nameof(DocumentEntity.Folder))]
     [MapperIgnoreTarget(nameof(DocumentEntity.Tags))]
     public static partial void ApplyTo(this Document document, DocumentEntity entity);

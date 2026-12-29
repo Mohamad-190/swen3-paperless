@@ -41,17 +41,14 @@ Retry mit Backoff und Dead-Letter-Queue in `QueueWorker.cs`; Timeout, Retry und 
 **13. Unterschied Unit- und Integrationstest?**
 Unit-Tests prüfen eine Klasse, die Abhängigkeiten sind gemockt (`tests/DocVault.Tests/Services`). Der Integrationstest (`tests/DocVault.Tests/Integration`) läuft gegen die echten Container, ersetzt ist nur Gemini (`docker-compose.test.yml`).
 
-**14. Wie verhindert der Batch doppelte Importe? Batch oder Echtzeit?**
-`AccessStatisticRepository.UpsertAsync` aktualisiert vorhandene Einträge zu Dokument, Datum und Quelle, ein Unique-Index sichert das ab. Archiviert wird erst nach dem Speichern (`src/DocVault.BatchService/AccessLogImportJob.cs`). Batch passt, weil die Logs einmal täglich als Datei kommen; Echtzeit lohnt sich nur, wenn sofort reagiert werden muss.
-
-**15. Warum reicht `depends_on` allein nicht? Image, Container, Volume, Multi-Stage?**
+**14. Warum reicht `depends_on` allein nicht? Image, Container, Volume, Multi-Stage?**
 `depends_on` wartet nur auf den Start des Containers, nicht darauf, dass der Dienst bereit ist. Darum `condition: service_healthy` und Verbindungsversuche im Code (`QueueWorker.ConnectAsync`). Ein Image ist die Vorlage, ein Container die laufende Instanz, ein Volume behält Daten über den Container hinaus. Multi-Stage-Builds bauen mit dem SDK und liefern nur die Runtime aus.
 
-**16. Welche DDD-Begriffe passen?**
+**15. Welche DDD-Begriffe passen?**
 *Entity*: `Document`, `Folder` und `Tag` haben eine eigene ID. *Aggregate Root*: `Document` mit seinen Tag-Zuordnungen, geändert über das `DocumentRepository`. *Value Object*: Kandidaten wären Dateityp und Dateigröße, wir haben keine eigenen umgesetzt.
 
-**17. Eigener Use Case und zusätzliche Entitäten?**
+**16. Eigener Use Case und zusätzliche Entitäten?**
 Dokumente in Ordnern organisieren (`Folder`, 1:n) und verschlagworten (`Tag`, m:n über `DocumentTags`). Durchgängig von `document-detail.js` über `TagController`, `TagService` und `TagRepository` bis PostgreSQL.
 
-**18. Welche Entscheidung würdet ihr heute anders treffen?**
+**17. Welche Entscheidung würdet ihr heute anders treffen?**
 Beantwortet jedes Teammitglied selbst.

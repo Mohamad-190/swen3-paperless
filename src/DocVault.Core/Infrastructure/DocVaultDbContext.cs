@@ -18,7 +18,6 @@ public class DocVaultDbContext : DbContext
     public DbSet<DocumentEntity> Documents => Set<DocumentEntity>();
     public DbSet<FolderEntity> Folders => Set<FolderEntity>();
     public DbSet<TagEntity> Tags => Set<TagEntity>();
-    public DbSet<AccessStatisticEntity> AccessStatistics => Set<AccessStatisticEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -71,13 +70,6 @@ public class DocVaultDbContext : DbContext
                     "DocumentTags",
                     r => r.HasOne(typeof(DocumentEntity)).WithMany().HasForeignKey("DocumentsId").OnDelete(DeleteBehavior.Cascade),
                     l => l.HasOne(typeof(TagEntity)).WithMany().HasForeignKey("TagsId").OnDelete(DeleteBehavior.Cascade));
-        });
-
-        modelBuilder.Entity<AccessStatisticEntity>(entity =>
-        {
-            entity.HasKey(a => a.Id);
-            entity.Property(a => a.Source).IsRequired().HasMaxLength(100);
-            entity.HasIndex(a => new { a.DocumentId, a.AccessDate, a.Source }).IsUnique();
         });
     }
 

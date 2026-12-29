@@ -19,8 +19,6 @@ flowchart LR
     AI -->|summary-queue| API
     AI -->|liest| DB
     AI --> Gemini["Google Gemini"]
-    Files["XML-Zugriffslogs"] --> Batch["batch"]
-    Batch --> DB
     Kibana["kibana :5601"] --> ES
 ```
 
@@ -118,16 +116,7 @@ erDiagram
         uuid DocumentsId PK, FK
         uuid TagsId PK, FK
     }
-    AccessStatistics {
-        uuid Id PK
-        uuid DocumentId
-        date AccessDate
-        string Source
-        int AccessCount
-    }
 ```
-
-`AccessStatistics` ist eindeutig je Dokument, Datum und Quelle.
 
 ## Entscheidungen
 
@@ -140,13 +129,12 @@ erDiagram
 | RustFS statt MinIO | S3-kompatibel, der Code verwendet nur die S3-Schnittstelle und ist nicht an RustFS gebunden | Weicht von der Angabe ab |
 | Löschen: Index, dann Datei, dann Datenbank | Schlägt ein Schritt fehl, bleibt das Dokument sichtbar und das Löschen ist wiederholbar | Keine echte Transaktion über alle drei Systeme |
 | Mapperly als Mapper | Erzeugt Code beim Kompilieren, fehlende Zuordnungen fallen beim Build auf | Eigene Attribute nötig |
-| Batch-Einträge ohne Fremdschlüssel auf `Documents` | Die Logs kommen von außen und können gelöschte Dokumente enthalten | Datenbank prüft die ID nicht |
 
 ## Teststrategie
 
 | Ebene | Was | Wie |
 |---|---|---|
-| Unit | Services, Controller, Handler, Batch, Gemini-Client | xUnit, Abhängigkeiten mit NSubstitute gemockt |
+| Unit | Services, Controller, Handler, Gemini-Client | xUnit, Abhängigkeiten mit NSubstitute gemockt |
 | Unit mit In-Memory-Datenbank | Repositories und Mapping | EF Core InMemory |
 | Integration | User Story Upload → OCR → Zusammenfassung → Suche | Laufender Compose-Stack, nur Gemini durch einen Fake ersetzt |
 
